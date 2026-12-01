@@ -1,0 +1,17 @@
+{
+  "name": "Almathina Goods Carriers",
+  "short_name": "Almathina",
+  "description": "Goods carrier and shifting service in Madurai.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#08111C",
+  "theme_color": "#08111C",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

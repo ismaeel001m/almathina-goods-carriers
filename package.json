@@ -1,0 +1,16 @@
+{
+  "name": "almathina-goods-carriers",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Website and owner console for Almathina Goods Carriers, Madurai",
+  "workspaces": [
+    "web",
+    "server"
+  ],
+  "scripts": {
+    "dev:web": "npm run dev --workspace web",
+    "dev:server": "npm run dev --workspace server",
+    "build": "npm run build --workspace web && npm run build --workspace server",
+    "typecheck": "npm run typecheck --workspace web && npm run typecheck --workspace server"
+  }
+}
