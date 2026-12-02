@@ -3,6 +3,7 @@ import type {
   BusinessProfile,
   IncidentRow,
   MediaRow,
+  NotificationRow,
   Quote,
   RateCard,
   ServiceRow,
@@ -20,6 +21,9 @@ export interface Db {
   shipments: Shipment[];
   incidents: IncidentRow[];
   audit: AuditRow[];
+  /** Raw payment webhook ids, so a redelivered event cannot be applied twice. */
+  paymentEvents: { id: string; type: string; payload: unknown; createdAt: string }[];
+  notifications: NotificationRow[];
 }
 
 const now = new Date();
@@ -38,7 +42,7 @@ export function createSeed(): Db {
     phone2: '9159708500',
     whatsapp: '9790051777',
     email: 'almathinatransportation@gmail.com',
-    addressTa: 'அன்சாரி நகர் 7வது தெரு, மகாபூப்பாளையம், மதுரை 625016',
+    addressTa: 'அன்சாரி நகர் 7வது தெரு, மகபூபாளையம், மதுரை 625016',
     addressEn: 'Ansari Nagar 7th Street, Mahaboobpalayam, Madurai 625016',
     pincode: '625016',
     city: 'Madurai',
@@ -183,17 +187,17 @@ export function createSeed(): Db {
     },
     {
       id: 'veh-lcv',
-      class: 'LCV',
-      model: 'LCV truck (model to confirm)',
+      class: '407',
+      model: 'Tata 407 (blue, tall open sides)',
       plate: 'TN 31 CV 9250',
-      body: 'covered',
-      capacityKg: 4000,
-      lengthFt: null,
-      capacityCbm: null,
-      rateClass: null,
+      body: 'high_side',
+      capacityKg: 2500,
+      lengthFt: 12,
+      capacityCbm: 22,
+      rateClass: '407',
       photoUrl: null,
-      suitsTa: 'உள்ளூர் முழு சரக்கு',
-      suitsEn: 'Local full loads',
+      suitsTa: 'உயர் பக்கவாட்டுடன் கூடிய திறந்த உடல். குடோன் சரக்கு, வீட்டு சாமான்கள், பெரிய பெட்டிகள்',
+      suitsEn: 'Tall open sides. Godown stock, household loads, bulk cartons',
       allowedCategories: ['godown', 'shop_stock', 'industrial', 'machinery', 'other'],
       permitNo: null,
       permitExpiry: null,
@@ -299,6 +303,13 @@ export function createSeed(): Db {
       pickupCity: 'Madurai',
       dropCity: 'Chennai',
       scheduledFor: new Date(now.getTime() + day).toISOString(),
+      events: [
+        {
+          status: 'booked',
+          at: new Date(now.getTime() - day / 2).toISOString(),
+          note: 'Demo booking',
+        },
+      ],
     },
     {
       id: 'shp-demo-2',
@@ -309,6 +320,13 @@ export function createSeed(): Db {
       pickupCity: 'Madurai',
       dropCity: 'Madurai',
       scheduledFor: new Date(now.getTime() + 2 * day).toISOString(),
+      events: [
+        {
+          status: 'booked',
+          at: new Date(now.getTime() - day / 2).toISOString(),
+          note: 'Demo booking',
+        },
+      ],
     },
   ];
 
@@ -322,5 +340,7 @@ export function createSeed(): Db {
     shipments,
     incidents: [],
     audit: [],
+    paymentEvents: [],
+    notifications: [],
   };
 }

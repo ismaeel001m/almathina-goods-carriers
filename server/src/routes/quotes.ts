@@ -3,8 +3,10 @@ import { z } from 'zod';
 import { env } from '../env.js';
 import { NEVER_CARRIED, TIER_TWO } from '../lib/goods.js';
 import { ipHash } from '../lib/ip.js';
+import { pickupCityFromPincode } from '../lib/pickup.js';
 import { maskPlate } from '../lib/mask.js';
 import { bookingRef, id } from '../lib/ref.js';
+import { advanceFor, paymentsEnabled } from '../lib/razorpay.js';
 import { asyncHandler, AppError } from '../middleware/errors.js';
 import { quoteLimiter, trackLimiter } from '../middleware/rateLimit.js';
 import { GOODS_CATEGORIES, repo } from '../repo/index.js';
@@ -123,6 +125,7 @@ quoteRouter.post(
       company: input.company ? input.company : null,
       customerGstin: input.customerGstin ? input.customerGstin.toUpperCase() : null,
       pickupPincode: input.pickupPincode,
+      pickupCity: pickupCityFromPincode(input.pickupPincode),
       dropCity: input.dropCity,
       vehicleId: priced.vehicle.id,
       goodsCategory: input.goodsCategory,
@@ -142,6 +145,17 @@ quoteRouter.post(
       gst: priced.gst,
       total: priced.total,
       status: 'new',
+      paymentStatus: 'unpaid',
+      advanceAmount: null,
+      razorpayOrderId: null,
+      razorpayPaymentId: null,
+      paidAt: null,
+      refundId: null,
+      refundedAt: null,
+      verifiedByOwner: false,
+      verifiedAt: null,
+      deletedAt: null,
+      deleteReason: null,
       declarationAcceptedAt: new Date().toISOString(),
       declarationVersion: env.termsVersion,
       declarationIpHash: ipHash(req.ip ?? 'unknown'),
@@ -166,6 +180,9 @@ quoteRouter.post(
       distanceKm: quote.distanceKm,
       vehicleClass: priced.vehicle.class,
       plateMasked: priced.plateMasked,
+      advanceAmount: advanceFor(quote.total),
+      advancePercent: env.advancePercent,
+      paymentsEnabled,
       declarationVersion: quote.declarationVersion,
       whatsapp: `https://wa.me/91${quote.phone}?text=${encodeURIComponent(
         `Booking ${quote.ref} for ${priced.vehicle.class} to ${quote.dropCity}`,
@@ -191,13 +208,18 @@ quoteRouter.get(
         status: shipment.status,
         vehicleClass: null,
         plateMasked: maskPlate(shipment.plate),
-        pickupCity: shipment.pickupCity,
+        pickupCity: shipment.pickupCity || null,
         dropCity: shipment.dropCity,
         scheduledFor: shipment.scheduledFor,
+        events: shipment.events ?? [],
       });
       return;
     }
     const quote = await repo().findQuote(ref);
+    // A booking the owner removed as spam is gone as far as the customer is concerned.
+    if (quote && quote.status === 'spam') {
+      throw new AppError(404, 'not_found', 'No booking with that number.');
+    }
     if (quote) {
       res.set('Cache-Control', 'no-store');
       res.json({
@@ -206,9 +228,10 @@ quoteRouter.get(
         status: quote.status,
         vehicleClass: null,
         plateMasked: null,
-        pickupCity: 'Madurai',
+        pickupCity: quote.pickupCity || null,
         dropCity: quote.dropCity,
         scheduledFor: null,
+        events: [{ status: quote.status, at: quote.createdAt, note: null }],
       });
       return;
     }

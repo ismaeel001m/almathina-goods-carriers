@@ -5,11 +5,15 @@ import type {
   BusinessProfile,
   GoodsCategory,
   MediaRow,
+  NotificationRow,
   Quote,
+  QuoteStatus,
   RateCard,
   Repo,
   ServiceRow,
   Shipment,
+  ShipmentEvent,
+  ShipmentStatus,
   Vehicle,
 } from './types.js';
 
@@ -135,6 +139,7 @@ function toQuote(row: Row): Quote {
     company: nullableText(row.company),
     customerGstin: nullableText(row.customer_gstin),
     pickupPincode: text(row.pickup_pincode),
+    pickupCity: nullableText(row.pickup_city) ?? '',
     dropCity: text(row.drop_city),
     vehicleId: text(row.vehicle_id),
     goodsCategory: text(row.goods_category, 'other') as Quote['goodsCategory'],
@@ -154,13 +159,24 @@ function toQuote(row: Row): Quote {
     gst: num(row.gst),
     total: num(row.total),
     status: text(row.status, 'new') as Quote['status'],
+    paymentStatus: text(row.payment_status, 'unpaid') as Quote['paymentStatus'],
+    advanceAmount: nullableNum(row.advance_amount),
+    razorpayOrderId: nullableText(row.razorpay_order_id),
+    razorpayPaymentId: nullableText(row.razorpay_payment_id),
+    paidAt: nullableText(row.paid_at),
+    refundId: nullableText(row.refund_id),
+    refundedAt: nullableText(row.refunded_at),
+    verifiedByOwner: bool(row.verified_by_owner),
+    verifiedAt: nullableText(row.verified_at),
+    deletedAt: nullableText(row.deleted_at),
+    deleteReason: nullableText(row.delete_reason),
     declarationAcceptedAt: text(row.declaration_accepted_at),
     declarationVersion: text(row.declaration_version),
     declarationIpHash: text(row.declaration_ip_hash),
   };
 }
 
-function toShipment(row: Row): Shipment {
+function toShipment(row: Row, events: ShipmentEvent[] = []): Shipment {
   return {
     id: text(row.id),
     ref: text(row.ref),
@@ -170,6 +186,7 @@ function toShipment(row: Row): Shipment {
     pickupCity: text(row.pickup_city),
     dropCity: text(row.drop_city),
     scheduledFor: text(row.scheduled_for),
+    events,
   };
 }
 
@@ -262,6 +279,16 @@ const MEDIA_COLUMNS: Record<keyof MediaRow, string> = {
   createdAt: 'created_at',
 };
 
+const QUOTE_PAYMENT_COLUMNS: Record<string, string> = {
+  paymentStatus: 'payment_status',
+  advanceAmount: 'advance_amount',
+  razorpayOrderId: 'razorpay_order_id',
+  razorpayPaymentId: 'razorpay_payment_id',
+  paidAt: 'paid_at',
+  refundId: 'refund_id',
+  refundedAt: 'refunded_at',
+};
+
 function camelPatch<T extends object>(patch: Partial<T>, columns: Record<string, string>): Row {
   const out: Row = {};
   for (const [key, value] of Object.entries(patch)) {
@@ -280,6 +307,29 @@ export function createSupabaseRepo(): Repo {
     const { data, error } = await client.from(table).select('*');
     if (error) throw new Error(`${table}: ${error.message}`);
     return (data ?? []) as Row[];
+  };
+
+  /** Status history for a set of shipments, grouped by ref and oldest first. */
+  const loadEvents = async (refs: string[]): Promise<Map<string, ShipmentEvent[]>> => {
+    const grouped = new Map<string, ShipmentEvent[]>();
+    if (refs.length === 0) return grouped;
+    const { data, error } = await client
+      .from('shipment_events')
+      .select('*')
+      .in('shipment_ref', refs)
+      .order('created_at', { ascending: true });
+    if (error) throw new Error(`shipment_events: ${error.message}`);
+    for (const row of (data ?? []) as Row[]) {
+      const ref = text(row.shipment_ref);
+      const list = grouped.get(ref) ?? [];
+      list.push({
+        status: text(row.status, 'booked') as ShipmentStatus,
+        at: text(row.created_at),
+        note: nullableText(row.note),
+      });
+      grouped.set(ref, list);
+    }
+    return grouped;
   };
 
   return {
@@ -304,8 +354,11 @@ export function createSupabaseRepo(): Repo {
         services: services.map(toService).filter((s) => s.published).sort((a, b) => a.sort - b.sort),
         media: media.map(toMedia).filter((m) => m.published && m.publiclyVisible),
         busy: shipments
-          .map(toShipment)
-          .filter((s) => s.status !== 'delivered' && new Date(s.scheduledFor).getTime() >= now)
+          .map((row) => toShipment(row))
+          .filter(
+            (s) =>
+              s.status !== 'delivered' && s.status !== 'declined' && new Date(s.scheduledFor).getTime() >= now,
+          )
           .map((s) => ({ vehicleId: s.vehicleId, date: s.scheduledFor.slice(0, 10) })),
       };
     },
@@ -387,6 +440,11 @@ export function createSupabaseRepo(): Repo {
         gst: quote.gst,
         total: quote.total,
         status: quote.status,
+        payment_status: quote.paymentStatus,
+        advance_amount: quote.advanceAmount,
+        verified_by_owner: quote.verifiedByOwner,
+        deleted_at: quote.deletedAt,
+        delete_reason: quote.deleteReason,
         declaration_accepted_at: quote.declarationAcceptedAt,
         declaration_version: quote.declarationVersion,
         declaration_ip_hash: quote.declarationIpHash,
@@ -414,7 +472,179 @@ export function createSupabaseRepo(): Repo {
     async findShipment(ref: string): Promise<Shipment | null> {
       const { data, error } = await client.from('shipments').select('*').eq('ref', ref).maybeSingle();
       if (error) throw new Error(error.message);
-      return data ? toShipment(data as Row) : null;
+      if (!data) return null;
+      const events = await loadEvents([ref]);
+      return toShipment(data as Row, events.get(ref) ?? []);
+    },
+
+    async listShipments(): Promise<Shipment[]> {
+      const { data, error } = await client
+        .from('shipments')
+        .select('*')
+        .order('scheduled_for', { ascending: false })
+        .limit(200);
+      if (error) throw new Error(error.message);
+      const rows = (data ?? []) as Row[];
+      const events = await loadEvents(rows.map((row) => text(row.ref)));
+      return rows.map((row) => toShipment(row, events.get(text(row.ref)) ?? []));
+    },
+
+    async createShipment(shipment: Shipment): Promise<Shipment> {
+      const { error } = await client.from('shipments').insert({
+        id: shipment.id,
+        ref: shipment.ref,
+        vehicle_id: shipment.vehicleId,
+        plate: shipment.plate,
+        status: shipment.status,
+        pickup_city: shipment.pickupCity,
+        drop_city: shipment.dropCity,
+        scheduled_for: shipment.scheduledFor,
+      });
+      if (error) throw new Error(error.message);
+      if (shipment.events.length > 0) {
+        const { error: eventError } = await client.from('shipment_events').insert(
+          shipment.events.map((event) => ({
+            shipment_ref: shipment.ref,
+            status: event.status,
+            note: event.note,
+            created_at: event.at,
+          })),
+        );
+        if (eventError) throw new Error(eventError.message);
+      }
+      return shipment;
+    },
+
+    async updateShipmentStatus(
+      ref: string,
+      status: ShipmentStatus,
+      changedBy: string,
+      note: string | null,
+    ): Promise<Shipment | null> {
+      const { data, error } = await client
+        .from('shipments')
+        .update({ status })
+        .eq('ref', ref)
+        .select('*')
+        .maybeSingle();
+      if (error) throw new Error(error.message);
+      if (!data) return null;
+      const { error: eventError } = await client.from('shipment_events').insert({
+        shipment_ref: ref,
+        status,
+        note,
+        changed_by: changedBy,
+      });
+      if (eventError) throw new Error(eventError.message);
+      const events = await loadEvents([ref]);
+      return toShipment(data as Row, events.get(ref) ?? []);
+    },
+
+    async createNotification(row: NotificationRow): Promise<NotificationRow> {
+      const { error } = await client.from('notifications').insert({
+        id: row.id,
+        ref: row.ref,
+        channel: row.channel,
+        recipient: row.to,
+        subject: row.subject,
+        body: row.body,
+        status: row.status,
+        error: row.error,
+        sent_at: row.sentAt,
+      });
+      if (error) throw new Error(error.message);
+      return row;
+    },
+
+    async listNotifications(limit: number): Promise<NotificationRow[]> {
+      const { data, error } = await client
+        .from('notifications')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(limit);
+      if (error) throw new Error(error.message);
+      return ((data ?? []) as Row[]).map((row) => ({
+        id: text(row.id),
+        ref: nullableText(row.ref),
+        channel: text(row.channel, 'email') as NotificationRow['channel'],
+        to: text(row.recipient),
+        subject: text(row.subject),
+        body: text(row.body),
+        status: text(row.status, 'queued') as NotificationRow['status'],
+        error: nullableText(row.error),
+        createdAt: text(row.created_at),
+        sentAt: nullableText(row.sent_at),
+      }));
+    },
+
+    async updateNotification(id: string, patch: Partial<NotificationRow>): Promise<NotificationRow | null> {
+      const columns: Row = {};
+      if (patch.status !== undefined) columns.status = patch.status;
+      if (patch.error !== undefined) columns.error = patch.error;
+      if (patch.sentAt !== undefined) columns.sent_at = patch.sentAt;
+      const { data, error } = await client
+        .from('notifications')
+        .update(columns)
+        .eq('id', id)
+        .select('*')
+        .maybeSingle();
+      if (error) throw new Error(error.message);
+      if (!data) return null;
+      const row = data as Row;
+      return {
+        id: text(row.id),
+        ref: nullableText(row.ref),
+        channel: text(row.channel, 'email') as NotificationRow['channel'],
+        to: text(row.recipient),
+        subject: text(row.subject),
+        body: text(row.body),
+        status: text(row.status, 'queued') as NotificationRow['status'],
+        error: nullableText(row.error),
+        createdAt: text(row.created_at),
+        sentAt: nullableText(row.sent_at),
+      };
+    },
+
+    async updateQuotePayment(ref: string, patch: Partial<Quote>): Promise<Quote | null> {
+      const { data, error } = await client
+        .from('quotes')
+        .update(camelPatch(patch, QUOTE_PAYMENT_COLUMNS))
+        .eq('ref', ref)
+        .select('*')
+        .maybeSingle();
+      if (error) throw new Error(error.message);
+      return data ? toQuote(data as Row) : null;
+    },
+
+    async findQuoteByOrderId(orderId: string): Promise<Quote | null> {
+      const { data, error } = await client
+        .from('quotes')
+        .select('*')
+        .eq('razorpay_order_id', orderId)
+        .maybeSingle();
+      if (error) throw new Error(error.message);
+      return data ? toQuote(data as Row) : null;
+    },
+
+    async recordPaymentEvent(eventId: string, type: string, payload: unknown): Promise<boolean> {
+      const { error } = await client.from('payment_events').insert({ id: eventId, type, payload });
+      if (error) {
+        // 23505 is the primary key collision: the event was already applied.
+        if (error.code === '23505') return false;
+        throw new Error(error.message);
+      }
+      return true;
+    },
+
+    async setQuoteStatus(ref: string, status: QuoteStatus): Promise<Quote | null> {
+      const { data, error } = await client
+        .from('quotes')
+        .update({ status })
+        .eq('ref', ref)
+        .select('*')
+        .maybeSingle();
+      if (error) throw new Error(error.message);
+      return data ? toQuote(data as Row) : null;
     },
 
     async updateProfile(patch: Partial<BusinessProfile>): Promise<BusinessProfile> {

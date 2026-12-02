@@ -8,11 +8,14 @@ import type {
   BusinessPayload,
   BusinessProfile,
   MediaRow,
+  NotificationRow,
   Quote,
   RateCard,
   Repo,
   ServiceRow,
+  QuoteStatus,
   Shipment,
+  ShipmentStatus,
   Vehicle,
 } from './types.js';
 
@@ -33,9 +36,17 @@ function read(): Db {
     services: parsed.services ?? seed.services,
     media: parsed.media ?? [],
     quotes: parsed.quotes ?? [],
-    shipments: parsed.shipments ?? seed.shipments,
+    shipments: (parsed.shipments ?? seed.shipments).map((shipment) => ({
+      ...shipment,
+      events:
+        shipment.events && shipment.events.length > 0
+          ? shipment.events
+          : [{ status: shipment.status, at: shipment.scheduledFor, note: null }],
+    })),
     incidents: parsed.incidents ?? [],
     audit: parsed.audit ?? [],
+    paymentEvents: parsed.paymentEvents ?? [],
+    notifications: parsed.notifications ?? [],
   };
 }
 
@@ -53,7 +64,9 @@ function today(): string {
 function busyFrom(shipments: Shipment[]): { vehicleId: string; date: string }[] {
   const now = Date.now();
   return shipments
-    .filter((s) => s.status !== 'delivered' && new Date(s.scheduledFor).getTime() >= now)
+    .filter(
+      (s) => s.status !== 'delivered' && s.status !== 'declined' && new Date(s.scheduledFor).getTime() >= now,
+    )
     .map((s) => ({ vehicleId: s.vehicleId, date: s.scheduledFor.slice(0, 10) }));
 }
 
@@ -115,6 +128,99 @@ export function createLocalRepo(): Repo {
 
     async findShipment(ref: string): Promise<Shipment | null> {
       return read().shipments.find((s) => s.ref === ref) ?? null;
+    },
+
+    async listShipments(): Promise<Shipment[]> {
+      return read().shipments.slice().sort((a, b) => b.scheduledFor.localeCompare(a.scheduledFor));
+    },
+
+    async createShipment(shipment: Shipment): Promise<Shipment> {
+      const db = read();
+      db.shipments.push(shipment);
+      write(db);
+      return shipment;
+    },
+
+    async updateShipmentStatus(
+      ref: string,
+      status: ShipmentStatus,
+      changedBy: string,
+      note: string | null,
+    ): Promise<Shipment | null> {
+      const db = read();
+      const index = db.shipments.findIndex((s) => s.ref === ref);
+      if (index === -1) return null;
+      const before = db.shipments[index];
+      const at = new Date().toISOString();
+      const next: Shipment = {
+        ...before,
+        status,
+        events: [...before.events, { status, at, note }],
+      };
+      db.shipments[index] = next;
+      db.audit.push(
+        auditEntry('shipments', before.id, 'status', { status: before.status }, { status, note }, changedBy),
+      );
+      write(db);
+      return next;
+    },
+
+    async createNotification(row: NotificationRow): Promise<NotificationRow> {
+      const db = read();
+      db.notifications.push(row);
+      write(db);
+      return row;
+    },
+
+    async listNotifications(limit: number): Promise<NotificationRow[]> {
+      return read()
+        .notifications.slice()
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+        .slice(0, limit);
+    },
+
+    async updateNotification(id: string, patch: Partial<NotificationRow>): Promise<NotificationRow | null> {
+      const db = read();
+      const index = db.notifications.findIndex((row) => row.id === id);
+      if (index === -1) return null;
+      const next: NotificationRow = { ...db.notifications[index], ...patch, id };
+      db.notifications[index] = next;
+      write(db);
+      return next;
+    },
+
+    async updateQuotePayment(ref: string, patch: Partial<Quote>): Promise<Quote | null> {
+      const db = read();
+      const index = db.quotes.findIndex((q) => q.ref === ref);
+      if (index === -1) return null;
+      const next: Quote = { ...db.quotes[index], ...patch, id: db.quotes[index].id, ref };
+      db.quotes[index] = next;
+      write(db);
+      return next;
+    },
+
+    async findQuoteByOrderId(orderId: string): Promise<Quote | null> {
+      return read().quotes.find((q) => q.razorpayOrderId === orderId) ?? null;
+    },
+
+    async recordPaymentEvent(eventId: string, type: string, payload: unknown): Promise<boolean> {
+      const db = read();
+      if (db.paymentEvents.some((event) => event.id === eventId)) return false;
+      db.paymentEvents.push({ id: eventId, type, payload, createdAt: new Date().toISOString() });
+      write(db);
+      return true;
+    },
+
+    async setQuoteStatus(ref: string, status: QuoteStatus, changedBy: string): Promise<Quote | null> {
+      const db = read();
+      const index = db.quotes.findIndex((q) => q.ref === ref);
+      if (index === -1) return null;
+      const before = db.quotes[index];
+      const next: Quote = { ...before, status };
+      db.quotes[index] = next;
+      db.audit.push(auditEntry('quotes', before.id, 'status', { status: before.status }, { status }, changedBy));
+      write(db);
+      return next;
     },
 
     async updateProfile(patch: Partial<BusinessProfile>, changedBy: string): Promise<BusinessProfile> {

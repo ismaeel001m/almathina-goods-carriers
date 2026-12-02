@@ -124,6 +124,8 @@ export interface EstimateResponse {
   gstRegistered: boolean;
 }
 
+export type PaymentStatus = 'unpaid' | 'created' | 'paid' | 'failed' | 'refunded';
+
 export interface QuoteResponse {
   ref: string;
   total: number;
@@ -135,6 +137,68 @@ export interface QuoteResponse {
   plateMasked: string;
   declarationVersion: string;
   whatsapp: string;
+  advanceAmount: number;
+  advancePercent: number;
+  paymentsEnabled: boolean;
+}
+
+export interface PaymentOrder {
+  keyId: string;
+  orderId: string;
+  amount: number;
+  currency: string;
+  ref: string;
+  name: string;
+  description: string;
+  prefill: { name: string; contact: string; email: string };
+}
+
+export interface RazorpaySuccess {
+  razorpay_order_id: string;
+  razorpay_payment_id: string;
+  razorpay_signature: string;
+}
+
+export type ShipmentStatus = 'booked' | 'loading' | 'in_transit' | 'delivered' | 'declined';
+
+export interface ShipmentEvent {
+  status: ShipmentStatus;
+  at: string;
+  note: string | null;
+}
+
+export interface Shipment {
+  id: string;
+  ref: string;
+  vehicleId: string;
+  plate: string;
+  status: ShipmentStatus;
+  pickupCity: string;
+  dropCity: string;
+  scheduledFor: string;
+  events: ShipmentEvent[];
+}
+
+export interface AdminQuote {
+  id: string;
+  ref: string;
+  createdAt: string;
+  customerName: string;
+  phone: string;
+  pickupPincode: string;
+  pickupCity: string;
+  dropCity: string;
+  vehicleId: string;
+  goodsCategory: string;
+  weightKg: number;
+  total: number;
+  status: 'new' | 'contacted' | 'booked' | 'declined';
+  pickupDate: string | null;
+}
+
+export interface JobsResponse {
+  quotes: AdminQuote[];
+  shipments: Shipment[];
 }
 
 export interface TrackResponse {
@@ -143,9 +207,11 @@ export interface TrackResponse {
   status: string;
   vehicleClass: string | null;
   plateMasked: string | null;
-  pickupCity: string;
+  /** Null when the pin code does not settle it and the owner has not set it yet. */
+  pickupCity: string | null;
   dropCity: string;
   scheduledFor: string | null;
+  events: ShipmentEvent[];
 }
 
 export interface AdminQuoteRow {
@@ -159,6 +225,59 @@ export interface AdminQuoteRow {
   weightKg: number;
   total: number;
   status: string;
+  paymentStatus?: PaymentStatus;
+  advanceAmount?: number | null;
+  refundId?: string | null;
+  verifiedByOwner?: boolean;
+  deletedAt?: string | null;
+  deleteReason?: string | null;
+  /** What the console pre-ticks on the removal panel: does the contact look genuine? */
+  notifyByDefault?: boolean;
+}
+
+export interface CustomerBooking {
+  ref: string;
+  createdAt: string;
+  customerName: string;
+  dropCity: string;
+  goodsCategory: string;
+  weightKg: number;
+  total: number;
+  status: string;
+  paymentStatus: PaymentStatus;
+  advanceAmount: number | null;
+  verifiedByOwner: boolean;
+  deletedAt: string | null;
+  deleteReason: string | null;
+}
+
+/** Everything one phone number has booked, including the bookings removed as spam. */
+export interface CustomerRecord {
+  phone: string;
+  names: string[];
+  email: string | null;
+  /** Newest first. */
+  bookings: CustomerBooking[];
+  bookingCount: number;
+  removedCount: number;
+  paidCount: number;
+  totalBilled: number;
+  totalAdvances: number;
+  firstBookingAt: string;
+  lastBookingAt: string;
+}
+
+export interface NotificationRow {
+  id: string;
+  ref: string | null;
+  channel: 'whatsapp' | 'email';
+  to: string;
+  subject: string;
+  body: string;
+  status: 'queued' | 'sent' | 'failed' | 'skipped';
+  error: string | null;
+  createdAt: string;
+  sentAt: string | null;
 }
 
 export interface MeResponse {

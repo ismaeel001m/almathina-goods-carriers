@@ -7,10 +7,27 @@ import { shortDate } from '../lib/format';
 import { Reveal, SectionHeading, btnPrimary } from '../components/ui';
 import type { TrackResponse } from '../lib/types';
 
-const STAGES = ['new', 'contacted', 'booked', 'loading', 'in_transit', 'delivered'];
+/** The stages a job actually moves through, in order. */
+const JOB_STAGES = ['booked', 'loading', 'in_transit', 'delivered'] as const;
+
+/** A quote that has not been confirmed yet has its own short ladder. */
+const QUOTE_STAGES = ['new', 'contacted', 'booked'] as const;
+
+type Stage = (typeof JOB_STAGES)[number] | (typeof QUOTE_STAGES)[number];
+
+function stamp(value: string, lang: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return date.toLocaleString(lang === 'ta' ? 'ta-IN' : 'en-IN', {
+    day: '2-digit',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
 
 export function TrackPage() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const [params, setParams] = useSearchParams();
   const [ref, setRef] = useState(params.get('ref') ?? '');
   const [result, setResult] = useState<TrackResponse | null>(null);
@@ -38,7 +55,10 @@ export function TrackPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const currentIndex = result ? STAGES.indexOf(result.status) : -1;
+  const stages: readonly Stage[] = result?.kind === 'shipment' ? JOB_STAGES : QUOTE_STAGES;
+  const declined = result?.status === 'declined';
+  const currentIndex = result && !declined ? stages.indexOf(result.status as Stage) : -1;
+  const lastEvent = result?.events && result.events.length > 0 ? result.events[result.events.length - 1] : null;
 
   return (
     <div className="container-page py-14">
@@ -74,33 +94,22 @@ export function TrackPage() {
           <div className="card p-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="font-mono text-[17px] tracking-[0.06em] text-gold-soft">{result.ref}</p>
-              <span className="rounded-btn border border-bone/20 px-2.5 py-1 text-[12px] text-bone/85">
+              <span
+                className={`rounded-btn border px-2.5 py-1 text-[12px] ${
+                  declined ? 'border-signal-red/50 text-signal-red' : 'border-bone/20 text-bone/85'
+                }`}
+              >
                 {t(`track.status.${result.status}` as 'track.status.booked')}
               </span>
             </div>
 
-            <ol className="mt-6 space-y-3">
-              {STAGES.map((stage, index) => {
-                const done = currentIndex >= index;
-                return (
-                  <li key={stage} className="flex items-center gap-3">
-                    <span
-                      className={`h-2 w-2 rounded-full ${done ? 'bg-gold' : 'bg-bone/20'}`}
-                      aria-hidden="true"
-                    />
-                    <span className={`text-[13.5px] ${done ? 'text-bone' : 'text-slate'}`}>
-                      {t(`track.status.${stage}` as 'track.status.booked')}
-                    </span>
-                  </li>
-                );
-              })}
-            </ol>
-
-            <dl className="mt-6 grid grid-cols-2 gap-3 border-t border-bone/10 pt-4 text-[13px]">
-              <div>
-                <dt className="text-slate">{t('track.pickup')}</dt>
-                <dd className="text-bone/90">{result.pickupCity}</dd>
-              </div>
+            <dl className="mt-5 grid grid-cols-2 gap-3 text-[13px]">
+              {result.pickupCity ? (
+                <div>
+                  <dt className="text-slate">{t('track.pickup')}</dt>
+                  <dd className="text-bone/90">{result.pickupCity}</dd>
+                </div>
+              ) : null}
               <div>
                 <dt className="text-slate">{t('track.drop')}</dt>
                 <dd className="text-bone/90">{result.dropCity}</dd>
@@ -118,6 +127,45 @@ export function TrackPage() {
                 </div>
               ) : null}
             </dl>
+
+            {declined ? (
+              <p className="mt-5 rounded-btn border border-signal-red/40 bg-signal-red/10 p-3 text-[13px] leading-relaxed text-bone/90">
+                {t('track.declinedNote')}
+              </p>
+            ) : (
+              <ol className="mt-6 space-y-3 border-t border-bone/10 pt-5">
+                {stages.map((stage, index) => {
+                  const done = currentIndex >= index;
+                  const event = result.events.find((item) => item.status === stage);
+                  return (
+                    <li key={stage} className="flex items-start gap-3">
+                      <span
+                        className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${done ? 'bg-gold' : 'bg-bone/20'}`}
+                        aria-hidden="true"
+                      />
+                      <span className="flex-1">
+                        <span className={`block text-[13.5px] ${done ? 'text-bone' : 'text-slate'}`}>
+                          {t(`track.status.${stage}` as 'track.status.booked')}
+                        </span>
+                        {event ? (
+                          <span className="mt-0.5 block font-mono text-[11px] text-slate">{stamp(event.at, lang)}</span>
+                        ) : null}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
+
+            {lastEvent && !declined ? (
+              <p className="mt-4 font-mono text-[11px] text-slate">
+                {t('track.updated')} {stamp(lastEvent.at, lang)}
+              </p>
+            ) : null}
+
+            {result.kind === 'quote' && !declined ? (
+              <p className="mt-4 text-[12.5px] leading-relaxed text-slate">{t('track.quoteNote')}</p>
+            ) : null}
           </div>
         </div>
       ) : null}

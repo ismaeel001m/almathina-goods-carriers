@@ -1,13 +1,21 @@
 import type {
   AdminQuoteRow,
   BusinessPayload,
+  CustomerRecord,
   EstimateResponse,
   GoodsCategory,
+  JobsResponse,
   MeResponse,
+  NotificationRow,
+  PaymentOrder,
   QuoteResponse,
+  RazorpaySuccess,
+  Shipment,
+  ShipmentStatus,
   TrackResponse,
   Vehicle,
 } from './types';
+import { accessToken } from './supabase';
 
 const BASE = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
 
@@ -24,11 +32,17 @@ export class ApiError extends Error {
   }
 }
 
+async function authHeaders(): Promise<Record<string, string>> {
+  const token = await accessToken();
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${BASE}${path}`, {
     ...init,
     headers: {
       ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
+      ...(await authHeaders()),
       ...(init?.headers ?? {}),
     },
   });
@@ -76,14 +90,53 @@ export interface QuotePayload extends EstimatePayload {
 }
 
 export const api = {
-  business: () => request<BusinessPayload>('/api/business'),
+  // Read fresh: an owner who uploads a photo or changes a rate must see it on
+  // the next load, not up to a minute later from the browser cache.
+  business: () => request<BusinessPayload>('/api/business', { cache: 'no-store' }),
   estimate: (payload: EstimatePayload) =>
     request<EstimateResponse>('/api/estimate', { method: 'POST', body: JSON.stringify(payload) }),
   quote: (payload: QuotePayload) =>
     request<QuoteResponse>('/api/quote', { method: 'POST', body: JSON.stringify(payload) }),
   track: (ref: string) => request<TrackResponse>(`/api/track/${encodeURIComponent(ref)}`),
-  me: () => request<MeResponse>('/api/me'),
+  createPaymentOrder: (ref: string) =>
+    request<PaymentOrder>('/api/payments/order', { method: 'POST', body: JSON.stringify({ ref }) }),
+  verifyPayment: (payload: RazorpaySuccess) =>
+    request<{ ok: boolean; ref: string; paymentStatus: string }>('/api/payments/verify', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  refundQuote: (ref: string, amount?: number) =>
+    request<{ quote: unknown; refund: { id: string; amount: number; status: string } }>(
+      `/api/admin/quotes/${encodeURIComponent(ref)}/refund`,
+      { method: 'POST', body: JSON.stringify(amount ? { amount } : {}) },
+    ),
+  verifyQuote: (ref: string) =>
+    request<{ quote: AdminQuoteRow }>(`/api/admin/quotes/${encodeURIComponent(ref)}/verify`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    }),
+  deleteQuote: (ref: string, reason: string, notify?: boolean) =>
+    request<{ quote: AdminQuoteRow; notifications: NotificationRow[]; notified: boolean }>(
+      `/api/admin/quotes/${encodeURIComponent(ref)}/delete`,
+      { method: 'POST', body: JSON.stringify(notify === undefined ? { reason } : { reason, notify }) },
+    ),
+  notifications: () => request<{ notifications: NotificationRow[] }>('/api/admin/notifications', { cache: 'no-store' }),
+  retryNotification: (id: string) =>
+    request<{ notification: NotificationRow | null }>(`/api/admin/notifications/${encodeURIComponent(id)}/retry`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    }),
+  me: () => request<MeResponse>('/api/me', { cache: 'no-store' }),
   adminQuotes: () => request<{ quotes: AdminQuoteRow[] }>('/api/admin/quotes'),
+  customers: () => request<{ customers: CustomerRecord[] }>('/api/admin/customers', { cache: 'no-store' }),
+  adminJobs: () => request<JobsResponse>('/api/admin/jobs', { cache: 'no-store' }),
+  createJob: (payload: { ref: string; vehicleId?: string; pickupCity: string; scheduledFor: string; note?: string }) =>
+    request<{ shipment: Shipment }>('/api/admin/jobs', { method: 'POST', body: JSON.stringify(payload) }),
+  setJobStatus: (ref: string, status: ShipmentStatus) =>
+    request<{ shipment: Shipment }>(`/api/admin/jobs/${encodeURIComponent(ref)}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    }),
   adminVehicles: () => request<{ vehicles: Vehicle[] }>('/api/admin/vehicles'),
   saveProfile: (patch: Record<string, unknown>) =>
     request<{ profile: unknown }>('/api/admin/business', { method: 'PATCH', body: JSON.stringify(patch) }),
@@ -104,10 +157,28 @@ export const api = {
   uploadMedia: async (file: File) => {
     const body = new FormData();
     body.append('file', file);
-    const response = await fetch(`${BASE}/api/admin/media/upload`, { method: 'POST', body });
+    const response = await fetch(`${BASE}/api/admin/media/upload`, {
+      method: 'POST',
+      body,
+      headers: await authHeaders(),
+    });
     const payload = (await response.json()) as { media?: unknown; error?: { message?: string } };
     if (!response.ok) throw new ApiError(response.status, 'upload_failed', payload.error?.message ?? 'Upload failed.');
     return payload as { media: unknown };
+  },
+  uploadVehiclePhoto: async (vehicleId: string, file: File) => {
+    const body = new FormData();
+    body.append('file', file);
+    const response = await fetch(`${BASE}/api/admin/vehicles/${encodeURIComponent(vehicleId)}/photo`, {
+      method: 'POST',
+      body,
+      headers: await authHeaders(),
+    });
+    const payload = (await response.json()) as { vehicle?: unknown; error?: { message?: string } };
+    if (!response.ok) {
+      throw new ApiError(response.status, 'upload_failed', payload.error?.message ?? 'Upload failed.');
+    }
+    return payload as { vehicle: unknown };
   },
   publish: () => request<{ profile: unknown }>('/api/admin/publish', { method: 'POST', body: JSON.stringify({}) }),
 };

@@ -117,7 +117,35 @@ export interface MediaRow {
   createdAt: string;
 }
 
-export type QuoteStatus = 'new' | 'contacted' | 'booked' | 'declined';
+export type QuoteStatus = 'new' | 'contacted' | 'booked' | 'declined' | 'spam';
+
+export type NotificationChannel = 'whatsapp' | 'email';
+export type NotificationStatus = 'queued' | 'sent' | 'failed' | 'skipped';
+
+/** One outbound customer message. Kept whatever happens, so nothing is silent. */
+export interface NotificationRow {
+  id: string;
+  ref: string | null;
+  channel: NotificationChannel;
+  to: string;
+  subject: string;
+  body: string;
+  status: NotificationStatus;
+  error: string | null;
+  createdAt: string;
+  sentAt: string | null;
+}
+
+export type ShipmentStatus = 'booked' | 'loading' | 'in_transit' | 'delivered' | 'declined';
+
+export type PaymentStatus = 'unpaid' | 'created' | 'paid' | 'failed' | 'refunded';
+
+/** One status change, kept forever so the customer sees when each step happened. */
+export interface ShipmentEvent {
+  status: ShipmentStatus;
+  at: string;
+  note: string | null;
+}
 
 export interface Quote {
   id: string;
@@ -129,6 +157,8 @@ export interface Quote {
   company: string | null;
   customerGstin: string | null;
   pickupPincode: string;
+  /** Filled from the pincode where that is unambiguous, otherwise empty until the owner confirms the job. */
+  pickupCity: string;
   dropCity: string;
   vehicleId: string;
   goodsCategory: GoodsCategory;
@@ -148,9 +178,23 @@ export interface Quote {
   gst: number;
   total: number;
   status: QuoteStatus;
+  /** Advance only: the freight balance is still settled on delivery. */
+  paymentStatus: PaymentStatus;
+  advanceAmount: number | null;
+  razorpayOrderId: string | null;
+  razorpayPaymentId: string | null;
+  paidAt: string | null;
+  refundId: string | null;
+  refundedAt: string | null;
   declarationAcceptedAt: string;
   declarationVersion: string;
   declarationIpHash: string;
+  /** Set by the owner. Until then the booking is unconfirmed and unverified. */
+  verifiedByOwner: boolean;
+  verifiedAt: string | null;
+  /** Soft delete: kept for the record, hidden from the customer and the jobs list. */
+  deletedAt: string | null;
+  deleteReason: string | null;
 }
 
 export interface Shipment {
@@ -158,10 +202,11 @@ export interface Shipment {
   ref: string;
   vehicleId: string;
   plate: string;
-  status: 'booked' | 'loading' | 'in_transit' | 'delivered';
+  status: ShipmentStatus;
   pickupCity: string;
   dropCity: string;
   scheduledFor: string;
+  events: ShipmentEvent[];
 }
 
 export interface IncidentRow {
@@ -204,6 +249,22 @@ export interface Repo {
   listQuotes(): Promise<Quote[]>;
   findQuote(ref: string): Promise<Quote | null>;
   findShipment(ref: string): Promise<Shipment | null>;
+  listShipments(): Promise<Shipment[]>;
+  createShipment(shipment: Shipment): Promise<Shipment>;
+  updateShipmentStatus(
+    ref: string,
+    status: ShipmentStatus,
+    changedBy: string,
+    note: string | null,
+  ): Promise<Shipment | null>;
+  setQuoteStatus(ref: string, status: QuoteStatus, changedBy: string): Promise<Quote | null>;
+  updateQuotePayment(ref: string, patch: Partial<Quote>): Promise<Quote | null>;
+  findQuoteByOrderId(orderId: string): Promise<Quote | null>;
+  /** Returns false when the event was already stored, so webhooks stay idempotent. */
+  recordPaymentEvent(eventId: string, type: string, payload: unknown): Promise<boolean>;
+  createNotification(row: NotificationRow): Promise<NotificationRow>;
+  listNotifications(limit: number): Promise<NotificationRow[]>;
+  updateNotification(id: string, patch: Partial<NotificationRow>): Promise<NotificationRow | null>;
   updateProfile(patch: Partial<BusinessProfile>, changedBy: string): Promise<BusinessProfile>;
   updateRate(rateClass: string, patch: Partial<RateCard>, changedBy: string): Promise<RateCard | null>;
   updateService(slug: string, patch: Partial<ServiceRow>, changedBy: string): Promise<ServiceRow | null>;
