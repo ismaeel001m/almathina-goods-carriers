@@ -1,20 +1,33 @@
-import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Lock, Plus, Save, Upload } from 'lucide-react';
+import { Fragment, useEffect, useState } from 'react';
+import { Plus, Save, Upload } from 'lucide-react';
 import { useI18n } from '../../i18n';
 import { useBusinessData } from '../../lib/business';
 import { ApiError, api } from '../../lib/api';
 import { rupees } from '../../lib/useBusiness';
 import { shortDate } from '../../lib/format';
 import { Field, btnGhost, btnPrimary } from '../../components/ui';
+import { OwnerSignIn } from '../../components/OwnerSignIn';
+import { signOutOwner, supabaseConfigured } from '../../lib/supabase';
 import { NEVER_CARRIED } from '../../content/restrictedGoods';
-import type { AdminQuoteRow, BusinessProfile, MeResponse, Vehicle } from '../../lib/types';
+import type {
+  AdminQuoteRow,
+  BusinessProfile,
+  CustomerRecord,
+  JobsResponse,
+  MeResponse,
+  NotificationRow,
+  Shipment,
+  ShipmentStatus,
+  Vehicle,
+} from '../../lib/types';
 
-type Tab = 'contact' | 'fleet' | 'services' | 'rates' | 'media' | 'legal';
+type Tab = 'contact' | 'fleet' | 'jobs' | 'customers' | 'services' | 'rates' | 'media' | 'legal';
 
 type TabKey =
   | 'admin.tabs.contact'
   | 'admin.tabs.fleet'
+  | 'admin.tabs.jobs'
+  | 'admin.tabs.customers'
   | 'admin.tabs.services'
   | 'admin.tabs.rates'
   | 'admin.tabs.media'
@@ -23,6 +36,8 @@ type TabKey =
 const TABS: { id: Tab; key: TabKey }[] = [
   { id: 'contact', key: 'admin.tabs.contact' },
   { id: 'fleet', key: 'admin.tabs.fleet' },
+  { id: 'jobs', key: 'admin.tabs.jobs' },
+  { id: 'customers', key: 'admin.tabs.customers' },
   { id: 'services', key: 'admin.tabs.services' },
   { id: 'rates', key: 'admin.tabs.rates' },
   { id: 'media', key: 'admin.tabs.media' },
@@ -42,16 +57,22 @@ export function BusinessConsole() {
   const [vehicles, setVehicles] = useState<Vehicle[]>(data.vehicles);
   const [quotes, setQuotes] = useState<AdminQuoteRow[]>([]);
   const [busy, setBusy] = useState(false);
+  const [spam, setSpam] = useState<{ ref: string; reason: string; notify: boolean } | null>(null);
+
+  const refreshMe = () => {
+    api
+      .me()
+      .then(setMe)
+      .catch(() => setMe({ signedIn: false, role: null, email: null, adapter: 'unknown' }));
+  };
 
   useEffect(() => {
-    api.me().then(setMe).catch(() => setMe({ signedIn: false, role: null, email: null, adapter: 'unknown' }));
+    refreshMe();
   }, []);
 
   const isOwner = me?.role === 'owner';
 
-  useEffect(() => {
-    if (!isOwner) return;
-    api.adminVehicles().then((response) => setVehicles(response.vehicles)).catch(() => undefined);
+  const loadQuotes = () =>
     api
       .adminQuotes()
       .then((response) =>
@@ -67,10 +88,22 @@ export function BusinessConsole() {
             weightKg: Number((row as AdminQuoteRow).weightKg),
             total: Number((row as AdminQuoteRow).total),
             status: String((row as AdminQuoteRow).status),
+            paymentStatus: (row as AdminQuoteRow).paymentStatus ?? 'unpaid',
+            advanceAmount: (row as AdminQuoteRow).advanceAmount ?? null,
+            verifiedByOwner: (row as AdminQuoteRow).verifiedByOwner ?? false,
+            deletedAt: (row as AdminQuoteRow).deletedAt ?? null,
+            deleteReason: (row as AdminQuoteRow).deleteReason ?? null,
+            notifyByDefault: (row as AdminQuoteRow).notifyByDefault !== false,
           })),
         ),
       )
       .catch(() => undefined);
+
+  useEffect(() => {
+    if (!isOwner) return;
+    api.adminVehicles().then((response) => setVehicles(response.vehicles)).catch(() => undefined);
+    void loadQuotes();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOwner]);
 
   const run = async (action: () => Promise<unknown>, message?: string) => {
@@ -87,24 +120,22 @@ export function BusinessConsole() {
     }
   };
 
+  const submitSpam = () => {
+    if (!spam || spam.reason.trim().length < 3) return;
+    const draft = spam;
+    void run(async () => {
+      await api.deleteQuote(draft.ref, draft.reason.trim(), draft.notify);
+      setSpam(null);
+      await loadQuotes();
+    }, draft.notify ? t('admin.deleted') : t('admin.deletedSilent'));
+  };
+
   if (!me) {
     return <div className="container-page py-20 text-[14px] text-slate">{t('common.loading')}</div>;
   }
 
   if (!isOwner) {
-    return (
-      <div className="container-page py-20">
-        <div className="mx-auto max-w-md rounded-card border border-bone/15 bg-ink-2 p-7 text-center">
-          <Lock size={20} strokeWidth={1.5} className="mx-auto text-gold" aria-hidden="true" />
-          <h1 className="mt-4 text-[20px] text-bone">{t('admin.ownerOnly')}</h1>
-          <p className="mt-2 text-[13px] leading-relaxed text-slate">{t('admin.signInNote')}</p>
-          <p className="mt-4 font-mono text-[11px] text-slate">adapter: {me.adapter}</p>
-          <Link to="/" className={`${btnGhost} mt-5`}>
-            {pick('முகப்புக்கு', 'Back home')}
-          </Link>
-        </div>
-      </div>
-    );
+    return <OwnerSignIn adapter={me.adapter} onSignedIn={refreshMe} />;
   }
 
   return (
@@ -117,14 +148,32 @@ export function BusinessConsole() {
             {me.email} · {me.adapter}
           </p>
         </div>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => run(() => api.publish(), t('admin.saved'))}
-          className={btnPrimary}
-        >
-          {t('admin.publish')}
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {supabaseConfigured ? (
+            <button
+              type="button"
+              onClick={async () => {
+                await signOutOwner();
+                setMe({ signedIn: false, role: null, email: null, adapter: me.adapter });
+              }}
+              className={btnGhost}
+            >
+              {t('admin.signOut')}
+            </button>
+          ) : (
+            <span className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-signal-amber">
+              {pick('DEV_OWNER அமர்வு', 'DEV_OWNER session')}
+            </span>
+          )}
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => run(() => api.publish(), t('admin.saved'))}
+            className={btnPrimary}
+          >
+            {t('admin.publish')}
+          </button>
+        </div>
       </div>
 
       <div className="mt-6 flex flex-wrap gap-1.5">
@@ -192,6 +241,20 @@ export function BusinessConsole() {
             busy={busy}
             onSave={(id, patch) => run(() => api.updateVehicle(id, patch), t('admin.saved'))}
             onRetire={(id) => run(() => api.retireVehicle(id), t('admin.saved'))}
+            onPhoto={(id, file) =>
+              run(async () => {
+                const response = await api.uploadVehiclePhoto(id, file);
+                const vehicle = response.vehicle as Vehicle;
+                setVehicles((current) => current.map((item) => (item.id === vehicle.id ? vehicle : item)));
+              }, t('admin.saved'))
+            }
+            onClearPhoto={(id) =>
+              run(async () => {
+                const response = await api.updateVehicle(id, { photoUrl: null });
+                const vehicle = response.vehicle as Vehicle;
+                setVehicles((current) => current.map((item) => (item.id === vehicle.id ? vehicle : item)));
+              }, t('admin.saved'))
+            }
             onCreate={(payload) =>
               run(async () => {
                 const created = await api.createVehicle(payload);
@@ -201,6 +264,10 @@ export function BusinessConsole() {
             }
           />
         ) : null}
+
+        {tab === 'jobs' ? <JobsTab /> : null}
+
+        {tab === 'customers' ? <CustomersTab /> : null}
 
         {tab === 'services' ? <ServicesTab busy={busy} onSave={(slug, patch) => run(() => api.updateService(slug, patch), t('admin.saved'))} /> : null}
         {tab === 'rates' ? (
@@ -222,6 +289,46 @@ export function BusinessConsole() {
 
       <section className="mt-12">
         <h2 className="text-[17px] text-bone">{t('admin.quotes')}</h2>
+        {spam ? (
+          <div className="mt-3 rounded-card border border-signal-red/40 bg-ink-2 p-4">
+            <p className="text-[13px] text-bone">
+              {t('admin.spamPanelTitle')} <span className="font-mono text-gold-soft">{spam.ref}</span>
+            </p>
+            <label className="label mt-3 block" htmlFor="spam-reason">
+              {t('admin.spamReason')}
+            </label>
+            <input
+              id="spam-reason"
+              value={spam.reason}
+              onChange={(event) => setSpam({ ...spam, reason: event.target.value })}
+              className="field mt-1 max-w-xl"
+              maxLength={200}
+            />
+            <label className="mt-3 flex max-w-xl items-start gap-2 text-[12.5px] leading-relaxed text-bone/85">
+              <input
+                type="checkbox"
+                checked={spam.notify}
+                onChange={(event) => setSpam({ ...spam, notify: event.target.checked })}
+                className="mt-1"
+              />
+              <span>{t('admin.spamNotify')}</span>
+            </label>
+            <p className="mt-1 max-w-xl text-[11.5px] leading-relaxed text-slate">{t('admin.spamNotifyNote')}</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={busy || spam.reason.trim().length < 3}
+                onClick={submitSpam}
+                className={btnPrimary}
+              >
+                {t('admin.spamRemove')}
+              </button>
+              <button type="button" onClick={() => setSpam(null)} className={btnGhost}>
+                {t('admin.spamCancel')}
+              </button>
+            </div>
+          </div>
+        ) : null}
         {quotes.length === 0 ? (
           <p className="mt-2 text-[13px] text-slate">{t('admin.noQuotes')}</p>
         ) : (
@@ -236,12 +343,14 @@ export function BusinessConsole() {
                   <th className="px-3 py-2.5 font-medium">Goods</th>
                   <th className="px-3 py-2.5 text-right font-medium">Kg</th>
                   <th className="px-3 py-2.5 text-right font-medium">Total</th>
+                  <th className="px-3 py-2.5 font-medium">Advance</th>
                   <th className="px-3 py-2.5 font-medium">Date</th>
+                  <th className="px-3 py-2.5 font-medium">Control</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-bone/[0.07]">
                 {quotes.map((quote) => (
-                  <tr key={quote.id}>
+                  <tr key={quote.id} className={quote.status === 'spam' ? 'opacity-50' : undefined}>
                     <td className="px-3 py-2 font-mono text-gold-soft">{quote.ref}</td>
                     <td className="px-3 py-2 text-bone/90">{quote.customerName}</td>
                     <td className="px-3 py-2 font-mono text-bone/80">{quote.phone}</td>
@@ -249,7 +358,82 @@ export function BusinessConsole() {
                     <td className="px-3 py-2 text-slate">{quote.goodsCategory}</td>
                     <td className="px-3 py-2 text-right font-mono text-slate">{quote.weightKg}</td>
                     <td className="px-3 py-2 text-right font-mono text-bone">{rupees(quote.total)}</td>
+                    <td className="px-3 py-2">
+                      <span
+                        className={
+                          quote.paymentStatus === 'paid'
+                            ? 'text-signal-green'
+                            : quote.paymentStatus === 'refunded'
+                              ? 'text-slate'
+                              : quote.paymentStatus === 'failed'
+                                ? 'text-signal-red'
+                                : 'text-slate'
+                        }
+                      >
+                        {quote.paymentStatus === 'paid' ? rupees(quote.advanceAmount ?? 0) : t(`pay.status.${quote.paymentStatus}` as 'pay.status.unpaid')}
+                      </span>
+                      {quote.paymentStatus === 'paid' ? (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => {
+                            if (!window.confirm(t('admin.refundConfirm'))) return;
+                            void run(async () => {
+                              await api.refundQuote(quote.ref);
+                              await loadQuotes();
+                            }, t('admin.refunded'));
+                          }}
+                          className={`${btnGhost} ml-2 !px-2 !py-0.5 !text-[11px]`}
+                        >
+                          {t('admin.refund')}
+                        </button>
+                      ) : null}
+                    </td>
                     <td className="px-3 py-2 text-slate">{shortDate(quote.createdAt)}</td>
+                    <td className="px-3 py-2">
+                      {quote.status === 'spam' ? (
+                        <div>
+                          <span className="text-[11px] text-signal-red">{t('admin.spam')}</span>
+                          {quote.deleteReason ? (
+                            <p className="mt-0.5 max-w-[220px] text-[11px] leading-snug text-slate">{quote.deleteReason}</p>
+                          ) : null}
+                        </div>
+                      ) : (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {quote.verifiedByOwner ? (
+                            <span className="text-[11px] text-signal-green">{t('admin.verified')}</span>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() =>
+                                void run(async () => {
+                                  await api.verifyQuote(quote.ref);
+                                  await loadQuotes();
+                                }, t('admin.verifiedMsg'))
+                              }
+                              className={`${btnGhost} !px-2 !py-0.5 !text-[11px]`}
+                            >
+                              {t('admin.verify')}
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() =>
+                              setSpam({
+                                ref: quote.ref,
+                                reason: '',
+                                notify: quote.notifyByDefault !== false,
+                              })
+                            }
+                            className={`${btnGhost} !px-2 !py-0.5 !text-[11px] !text-signal-red`}
+                          >
+                            {t('admin.spamAction')}
+                          </button>
+                        </div>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -257,6 +441,236 @@ export function BusinessConsole() {
           </div>
         )}
       </section>
+
+      <section className="mt-10">
+        <h2 className="text-[17px] text-bone">{t('admin.messages')}</h2>
+        <p className="mt-1 max-w-[70ch] text-[12px] text-slate">{t('admin.messagesNote')}</p>
+        <MessagesPanel />
+      </section>
+    </div>
+  );
+}
+
+function CustomersTab() {
+  const { t } = useI18n();
+  const [rows, setRows] = useState<CustomerRecord[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
+
+  useEffect(() => {
+    api
+      .customers()
+      .then((result) => setRows(result.customers))
+      .catch((caught) => setError(caught instanceof ApiError ? caught.message : t('common.error')));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  if (error) return <p className="text-[13px] text-signal-red">{error}</p>;
+  if (!rows) return <p className="text-[13px] text-slate">{t('common.loading')}</p>;
+
+  return (
+    <div className="space-y-3">
+      <p className="max-w-[80ch] text-[12px] leading-relaxed text-slate">{t('admin.customers.note')}</p>
+      {rows.length === 0 ? (
+        <p className="text-[13px] text-slate">{t('admin.customers.empty')}</p>
+      ) : (
+        <div className="overflow-x-auto rounded-card border border-bone/10">
+          <table className="w-full min-w-[860px] text-left text-[13px]">
+            <thead className="bg-ink-2 text-[10.5px] uppercase tracking-[0.1em] text-slate">
+              <tr>
+                <th className="px-3 py-2.5 font-medium">Phone</th>
+                <th className="px-3 py-2.5 font-medium">Name</th>
+                <th className="px-3 py-2.5 text-right font-medium">Bookings</th>
+                <th className="px-3 py-2.5 text-right font-medium">{t('admin.customers.removedLabel')}</th>
+                <th className="px-3 py-2.5 text-right font-medium">Billed</th>
+                <th className="px-3 py-2.5 text-right font-medium">{t('admin.customers.advancesLabel')}</th>
+                <th className="px-3 py-2.5 font-medium">Last booking</th>
+                <th className="px-3 py-2.5 text-right font-medium" />
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-bone/[0.07]">
+              {rows.map((customer) => (
+                <Fragment key={customer.phone}>
+                  <tr
+                    onClick={() => setOpen(open === customer.phone ? null : customer.phone)}
+                    className="cursor-pointer hover:bg-bone/[0.03]"
+                  >
+                    <td className="px-3 py-2 font-mono text-bone/90">{customer.phone}</td>
+                    <td className="px-3 py-2 text-bone/80">{customer.names.join(', ')}</td>
+                    <td className="px-3 py-2 text-right font-mono text-bone">{customer.bookingCount}</td>
+                    <td
+                      className={`px-3 py-2 text-right font-mono ${
+                        customer.removedCount > 0 ? 'text-signal-red' : 'text-slate'
+                      }`}
+                    >
+                      {customer.removedCount}
+                    </td>
+                    <td className="px-3 py-2 text-right font-mono text-bone/90">{rupees(customer.totalBilled)}</td>
+                    <td className="px-3 py-2 text-right font-mono text-signal-green">
+                      {customer.paidCount > 0 ? rupees(customer.totalAdvances) : '\u2014'}
+                    </td>
+                    <td className="px-3 py-2 text-slate">{shortDate(customer.lastBookingAt)}</td>
+                    <td className="px-3 py-2 text-right text-[11.5px] text-gold-soft">
+                      {open === customer.phone ? t('admin.customers.hide') : t('admin.customers.show')}
+                    </td>
+                  </tr>
+                  {open === customer.phone ? (
+                    <tr>
+                      <td colSpan={8} className="bg-ink-2/60 px-3 py-3">
+                        <table className="w-full min-w-[720px] text-left text-[12.5px]">
+                          <thead className="text-[10px] uppercase tracking-[0.1em] text-slate">
+                            <tr>
+                              <th className="pb-2 pr-3 font-medium">Ref</th>
+                              <th className="pb-2 pr-3 font-medium">Date</th>
+                              <th className="pb-2 pr-3 font-medium">Name</th>
+                              <th className="pb-2 pr-3 font-medium">To</th>
+                              <th className="pb-2 pr-3 font-medium">Goods</th>
+                              <th className="pb-2 pr-3 text-right font-medium">Kg</th>
+                              <th className="pb-2 pr-3 text-right font-medium">Total</th>
+                              <th className="pb-2 pr-3 font-medium">Advance</th>
+                              <th className="pb-2 font-medium">State</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {customer.bookings.map((booking) => (
+                              <tr
+                                key={booking.ref}
+                                className={booking.status === 'spam' ? 'opacity-55' : undefined}
+                              >
+                                <td className="py-1.5 pr-3 font-mono text-gold-soft">{booking.ref}</td>
+                                <td className="py-1.5 pr-3 text-slate">{shortDate(booking.createdAt)}</td>
+                                <td className="py-1.5 pr-3 text-bone/85">{booking.customerName}</td>
+                                <td className="py-1.5 pr-3 text-bone/80">{booking.dropCity}</td>
+                                <td className="py-1.5 pr-3 text-slate">{booking.goodsCategory}</td>
+                                <td className="py-1.5 pr-3 text-right font-mono text-slate">{booking.weightKg}</td>
+                                <td className="py-1.5 pr-3 text-right font-mono text-bone">{rupees(booking.total)}</td>
+                                <td className="py-1.5 pr-3 font-mono">
+                                  <span className={booking.paymentStatus === 'paid' ? 'text-signal-green' : 'text-slate'}>
+                                    {booking.paymentStatus === 'paid'
+                                      ? rupees(booking.advanceAmount ?? 0)
+                                      : t(`pay.status.${booking.paymentStatus}` as 'pay.status.unpaid')}
+                                  </span>
+                                </td>
+                                <td className="py-1.5">
+                                  {booking.status === 'spam' ? (
+                                    <div>
+                                      <span className="text-[11px] text-signal-red">{t('admin.spam')}</span>
+                                      {booking.deleteReason ? (
+                                        <p className="max-w-[200px] text-[11px] leading-snug text-slate">
+                                          {booking.deleteReason}
+                                        </p>
+                                      ) : null}
+                                    </div>
+                                  ) : (
+                                    <span className="text-slate">
+                                      {booking.verifiedByOwner ? t('admin.verified') : booking.status}
+                                    </span>
+                                  )}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                        {customer.email ? (
+                          <p className="mt-2 font-mono text-[11px] text-slate">{customer.email}</p>
+                        ) : null}
+                      </td>
+                    </tr>
+                  ) : null}
+                </Fragment>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function MessagesPanel() {
+  const { t } = useI18n();
+  const [rows, setRows] = useState<NotificationRow[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = () => {
+    api
+      .notifications()
+      .then((result) => {
+        setRows(result.notifications);
+        setError(null);
+      })
+      .catch(() => setError(t('common.error')));
+  };
+
+  useEffect(() => {
+    load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const retry = async (id: string) => {
+    setBusy(true);
+    try {
+      await api.retryNotification(id);
+      load();
+    } catch {
+      setError(t('common.error'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (error) return <p className="mt-2 text-[13px] text-signal-red">{error}</p>;
+  if (rows.length === 0) return <p className="mt-2 text-[13px] text-slate">{t('admin.noMessages')}</p>;
+
+  return (
+    <div className="mt-3 overflow-x-auto rounded-card border border-bone/10">
+      <table className="w-full min-w-[640px] text-left text-[13px]">
+        <thead className="bg-ink-2 text-[10.5px] uppercase tracking-[0.1em] text-slate">
+          <tr>
+            <th className="px-3 py-2.5 font-medium">Channel</th>
+            <th className="px-3 py-2.5 font-medium">To</th>
+            <th className="px-3 py-2.5 font-medium">Ref</th>
+            <th className="px-3 py-2.5 font-medium">State</th>
+            <th className="px-3 py-2.5 font-medium">When</th>
+            <th className="px-3 py-2.5 font-medium">Control</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-bone/[0.07]">
+          {rows.map((row) => (
+            <tr key={row.id}>
+              <td className="px-3 py-2 text-bone/90">{row.channel === 'whatsapp' ? 'WhatsApp' : 'Email'}</td>
+              <td className="px-3 py-2 font-mono text-bone/80">{row.to}</td>
+              <td className="px-3 py-2 font-mono text-gold-soft">{row.ref ?? '-'}</td>
+              <td className="px-3 py-2">
+                <span
+                  className={
+                    row.status === 'sent'
+                      ? 'text-signal-green'
+                      : row.status === 'failed'
+                        ? 'text-signal-red'
+                        : 'text-slate'
+                  }
+                >
+                  {row.status}
+                </span>
+                {row.error ? <p className="mt-0.5 max-w-[240px] text-[11px] leading-snug text-slate">{row.error}</p> : null}
+              </td>
+              <td className="px-3 py-2 text-slate">{shortDate(row.createdAt)}</td>
+              <td className="px-3 py-2">
+                <button
+                  type="button"
+                  disabled={busy || row.status === 'sent'}
+                  onClick={() => void retry(row.id)}
+                  className={`${btnGhost} !px-2 !py-0.5 !text-[11px]`}
+                >
+                  {t('admin.retrySend')}
+                </button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }
@@ -328,6 +742,8 @@ function FleetTab({
   onSave,
   onRetire,
   onCreate,
+  onPhoto,
+  onClearPhoto,
 }: {
   vehicles: Vehicle[];
   rates: { rateClass: string }[];
@@ -335,6 +751,8 @@ function FleetTab({
   onSave: (id: string, patch: Record<string, unknown>) => void;
   onRetire: (id: string) => void;
   onCreate: (payload: Record<string, unknown>) => void;
+  onPhoto: (id: string, file: File) => void;
+  onClearPhoto: (id: string) => void;
 }) {
   const { t, pick } = useI18n();
   const [draft, setDraft] = useState({
@@ -451,10 +869,12 @@ function FleetTab({
         </button>
       </div>
 
+      <p className="text-[12px] leading-relaxed text-slate">{t('admin.photoNote')}</p>
       <div className="overflow-x-auto rounded-card border border-bone/10">
-        <table className="w-full min-w-[820px] text-left text-[13px]">
+        <table className="w-full min-w-[900px] text-left text-[13px]">
           <thead className="bg-ink-2 text-[10.5px] uppercase tracking-[0.1em] text-slate">
             <tr>
+              <th className="px-3 py-2.5 font-medium">Photo</th>
               <th className="px-3 py-2.5 font-medium">Class</th>
               <th className="px-3 py-2.5 font-medium">Plate</th>
               <th className="px-3 py-2.5 text-right font-medium">Kg</th>
@@ -468,6 +888,48 @@ function FleetTab({
           <tbody className="divide-y divide-bone/[0.07]">
             {vehicles.map((vehicle) => (
               <tr key={vehicle.id}>
+                <td className="px-3 py-2">
+                  <div className="flex items-center gap-2">
+                    {vehicle.photoUrl ? (
+                      <img
+                        src={vehicle.photoUrl}
+                        alt={`${vehicle.class} ${vehicle.plate}`}
+                        className="h-12 w-16 rounded-btn border border-bone/10 object-cover"
+                        loading="lazy"
+                      />
+                    ) : (
+                      <span className="flex h-12 w-16 items-center justify-center rounded-btn border border-dashed border-bone/20 text-center text-[10px] leading-tight text-slate">
+                        {t('admin.noPhoto')}
+                      </span>
+                    )}
+                    <div className="flex flex-col items-start gap-1">
+                      <label className={`${btnGhost} cursor-pointer !px-2 !py-0.5 !text-[10.5px]`}>
+                        {vehicle.photoUrl ? t('admin.replacePhoto') : t('admin.uploadPhoto')}
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          className="sr-only"
+                          disabled={busy}
+                          onChange={(event) => {
+                            const file = event.target.files?.[0];
+                            if (file) onPhoto(vehicle.id, file);
+                            event.target.value = '';
+                          }}
+                        />
+                      </label>
+                      {vehicle.photoUrl ? (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => onClearPhoto(vehicle.id)}
+                          className={`${btnGhost} !px-2 !py-0.5 !text-[10.5px] !text-signal-red`}
+                        >
+                          {t('admin.removePhoto')}
+                        </button>
+                      ) : null}
+                    </div>
+                  </div>
+                </td>
                 <td className="px-3 py-2 text-bone/90">
                   {vehicle.class}
                   <span className="ml-1.5 text-[11.5px] text-slate">{pick(vehicle.suitsTa, vehicle.suitsEn).slice(0, 28)}</span>
@@ -507,6 +969,271 @@ function FleetTab({
           </tbody>
         </table>
       </div>
+    </div>
+  );
+}
+
+function JobsTab() {
+  const { t } = useI18n();
+  const { data } = useBusinessData();
+  const [jobs, setJobs] = useState<JobsResponse | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [working, setWorking] = useState<string | null>(null);
+  const [draft, setDraft] = useState<{
+    ref: string;
+    customer: string;
+    dropCity: string;
+    vehicleId: string;
+    pickupCity: string;
+    scheduledFor: string;
+  } | null>(null);
+
+  const load = () =>
+    api
+      .adminJobs()
+      .then(setJobs)
+      .catch((caught) => setError(caught instanceof ApiError ? caught.message : t('common.error')));
+
+  useEffect(() => {
+    void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const day = (value: string | null): string => (value ? value.slice(0, 10) : new Date().toISOString().slice(0, 10));
+
+  const stamp = (value: string): string => {
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return '';
+    return date.toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+  };
+
+  const pending = (jobs?.quotes ?? []).filter((quote) => quote.status === 'new' || quote.status === 'contacted');
+  const active = (jobs?.shipments ?? []).filter((job) => job.status !== 'delivered' && job.status !== 'declined');
+  const closed = (jobs?.shipments ?? []).filter((job) => job.status === 'delivered' || job.status === 'declined');
+
+  const confirm = async () => {
+    if (!draft) return;
+    setWorking(draft.ref);
+    setError(null);
+    setNotice(null);
+    try {
+      await api.createJob({
+        ref: draft.ref,
+        vehicleId: draft.vehicleId,
+        pickupCity: draft.pickupCity,
+        scheduledFor: draft.scheduledFor,
+      });
+      setDraft(null);
+      setNotice(t('admin.saved'));
+      await load();
+    } catch (caught) {
+      setError(caught instanceof ApiError ? caught.message : t('common.error'));
+    } finally {
+      setWorking(null);
+    }
+  };
+
+  const move = async (ref: string, status: ShipmentStatus) => {
+    setWorking(ref);
+    setError(null);
+    setNotice(null);
+    try {
+      await api.setJobStatus(ref, status);
+      setNotice(t('admin.saved'));
+      await load();
+    } catch (caught) {
+      setError(caught instanceof ApiError ? caught.message : t('common.error'));
+    } finally {
+      setWorking(null);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      {notice ? (
+        <p className="rounded-btn border border-signal-green/40 bg-signal-green/10 p-3 text-[13px] text-bone/90">{notice}</p>
+      ) : null}
+      {error ? (
+        <p className="rounded-btn border border-signal-red/40 bg-signal-red/10 p-3 text-[13px] text-bone/90">{error}</p>
+      ) : null}
+
+      <section className="rounded-card border border-gold/25 bg-ink-2 p-5">
+        <h2 className="text-[15px] text-bone">{t('admin.jobs.pendingTitle')}</h2>
+        <p className="mt-1 text-[12.5px] leading-relaxed text-slate">{t('admin.jobs.pendingNote')}</p>
+
+        {pending.length === 0 ? (
+          <p className="mt-4 text-[13px] text-slate">{t('admin.jobs.noQuotes')}</p>
+        ) : (
+          <ul className="mt-4 space-y-2">
+            {pending.map((quote) => (
+              <li key={quote.ref} className="rounded-btn border border-bone/10 bg-ink p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="font-mono text-[12.5px] text-gold-soft">{quote.ref}</p>
+                    <p className="mt-0.5 truncate text-[13px] text-bone/90">
+                      {quote.customerName} · {quote.phone} · {quote.dropCity} · {quote.weightKg} kg ·{' '}
+                      {rupees(quote.total)}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={working === quote.ref}
+                    onClick={() =>
+                      setDraft({
+                        ref: quote.ref,
+                        customer: quote.customerName,
+                        dropCity: quote.dropCity,
+                        vehicleId: quote.vehicleId,
+                        pickupCity: quote.pickupCity || data.profile.city || 'Madurai',
+                        scheduledFor: day(quote.pickupDate),
+                      })
+                    }
+                    className={`${btnGhost} !px-2.5 !py-1 !text-[11.5px]`}
+                  >
+                    {t('admin.jobs.confirm')}
+                  </button>
+                </div>
+
+                {draft?.ref === quote.ref ? (
+                  <div className="mt-3 grid gap-3 border-t border-bone/10 pt-3 sm:grid-cols-3">
+                    <Field label={t('admin.jobs.vehicle')}>
+                      <select
+                        value={draft.vehicleId}
+                        onChange={(event) => setDraft({ ...draft, vehicleId: event.target.value })}
+                        className="field"
+                      >
+                        {data.vehicles.map((vehicle) => (
+                          <option key={vehicle.id} value={vehicle.id}>
+                            {vehicle.class} · {vehicle.plate}
+                          </option>
+                        ))}
+                      </select>
+                    </Field>
+                    <Field label={t('admin.jobs.pickupCity')}>
+                      <input
+                        value={draft.pickupCity}
+                        onChange={(event) => setDraft({ ...draft, pickupCity: event.target.value })}
+                        className="field"
+                      />
+                    </Field>
+                    <Field label={t('admin.jobs.scheduled')}>
+                      <input
+                        type="date"
+                        value={draft.scheduledFor}
+                        onChange={(event) => setDraft({ ...draft, scheduledFor: event.target.value })}
+                        className="field font-mono"
+                      />
+                    </Field>
+                    <div className="flex items-center gap-2 sm:col-span-3">
+                      <button
+                        type="button"
+                        disabled={working === quote.ref || draft.pickupCity.trim().length < 2}
+                        onClick={() => void confirm()}
+                        className={btnPrimary}
+                      >
+                        {working === quote.ref ? t('admin.saving') : t('admin.jobs.confirm')}
+                      </button>
+                      <button type="button" onClick={() => setDraft(null)} className={btnGhost}>
+                        {t('admin.jobs.cancel')}
+                      </button>
+                    </div>
+                  </div>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section>
+        <h2 className="text-[15px] text-bone">{t('admin.jobs.activeTitle')}</h2>
+        {active.length === 0 ? (
+          <p className="mt-2 text-[13px] text-slate">{t('admin.jobs.none')}</p>
+        ) : (
+          <ul className="mt-3 space-y-3">
+            {active.map((job) => (
+              <li key={job.ref} className="rounded-card border border-bone/10 bg-ink-2 p-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <p className="font-mono text-[13px] text-gold-soft">{job.ref}</p>
+                    <p className="mt-1 text-[13px] text-bone/90">
+                      {job.pickupCity || '—'} → {job.dropCity} · <span className="font-mono">{job.plate}</span>
+                    </p>
+                    <p className="mt-1 text-[12px] text-slate">{shortDate(job.scheduledFor)}</p>
+                  </div>
+                  <span className="rounded-btn border border-bone/20 px-2.5 py-1 text-[11.5px] text-bone/85">
+                    {t(`track.status.${job.status}` as 'track.status.booked')}
+                  </span>
+                </div>
+
+                <div className="mt-3 flex flex-wrap gap-1.5 border-t border-bone/10 pt-3">
+                  {(['booked', 'loading', 'in_transit', 'delivered'] as ShipmentStatus[]).map((status) => {
+                    const current = job.status === status;
+                    return (
+                      <button
+                        key={status}
+                        type="button"
+                        disabled={working === job.ref || current}
+                        onClick={() => void move(job.ref, status)}
+                        className={`rounded-btn border px-2.5 py-1 text-[11.5px] transition-colors ${
+                          current ? 'border-gold/60 bg-gold/10 text-bone' : 'border-bone/15 text-slate hover:text-bone'
+                        }`}
+                      >
+                        {t(`track.status.${status}` as 'track.status.booked')}
+                      </button>
+                    );
+                  })}
+                  <button
+                    type="button"
+                    disabled={working === job.ref}
+                    onClick={() => void move(job.ref, 'declined')}
+                    className="ml-auto rounded-btn border border-signal-red/40 px-2.5 py-1 text-[11.5px] text-signal-red/90 hover:border-signal-red/70"
+                  >
+                    {t('admin.jobs.decline')}
+                  </button>
+                </div>
+
+                <div className="mt-3 border-t border-bone/10 pt-2.5">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-slate">{t('admin.jobs.history')}</p>
+                  <ol className="mt-1.5 space-y-1">
+                    {job.events.map((event, index) => (
+                      <li key={`${event.status}-${index}`} className="flex items-center justify-between gap-3 text-[12px]">
+                        <span className="text-bone/80">
+                          {t(`track.status.${event.status}` as 'track.status.booked')}
+                        </span>
+                        <span className="font-mono text-[11px] text-slate">{stamp(event.at)}</span>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section>
+        <h2 className="text-[15px] text-bone">{t('admin.jobs.closedTitle')}</h2>
+        {closed.length === 0 ? (
+          <p className="mt-2 text-[13px] text-slate">{t('admin.jobs.none')}</p>
+        ) : (
+          <ul className="mt-3 space-y-1.5">
+            {closed.map((job) => (
+              <li key={job.ref} className="flex flex-wrap items-center justify-between gap-2 rounded-btn border border-bone/10 px-3 py-2 text-[12.5px]">
+                <span className="font-mono text-slate">{job.ref}</span>
+                <span className="text-bone/80">
+                  {job.pickupCity || '—'} → {job.dropCity}
+                </span>
+                <span className="text-slate">
+                  {t(`track.status.${job.status}` as 'track.status.booked')}
+                  {job.events.length > 0 ? ` · ${stamp(job.events[job.events.length - 1].at)}` : ''}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </div>
   );
 }

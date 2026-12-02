@@ -9,7 +9,20 @@ import { asyncHandler, AppError } from '../middleware/errors.js';
 import { requireOwner } from '../middleware/auth.js';
 import { adminLimiter } from '../middleware/rateLimit.js';
 import { GOODS_CATEGORIES, repo } from '../repo/index.js';
-import type { BusinessProfile, MediaKind, MediaRow, ServiceRow, Vehicle } from '../repo/types.js';
+import { deliver } from '../lib/messaging.js';
+import { looksRealEmail, looksRealPhone } from '../lib/contact.js';
+import { paymentsEnabled, razorpay } from '../lib/razorpay.js';
+import type {
+  BusinessProfile,
+  MediaKind,
+  MediaRow,
+  NotificationRow,
+  PaymentStatus,
+  QuoteStatus,
+  ServiceRow,
+  Shipment,
+  Vehicle,
+} from '../repo/types.js';
 
 export const adminRouter = Router();
 
@@ -33,7 +46,444 @@ adminRouter.get(
   asyncHandler(async (_req, res) => {
     const quotes = await repo().listQuotes();
     res.set('Cache-Control', 'no-store');
-    res.json({ quotes });
+    res.json({
+      quotes: quotes.map((quote) => ({
+        ...quote,
+        // What the console pre-ticks on the removal panel.
+        notifyByDefault: looksRealPhone(quote.phone) || looksRealEmail(quote.email),
+      })),
+    });
+  }),
+);
+
+const ownerName = (email: string | undefined): string => email ?? 'owner';
+
+/** One number, one customer: +91 98765 43210, 098765 43210 and 9876543210 must group together. */
+function phoneKey(phone: string): string {
+  const digits = phone.replace(/\D/g, '');
+  return digits.length > 10 ? digits.slice(-10) : digits;
+}
+
+interface CustomerBooking {
+  ref: string;
+  createdAt: string;
+  customerName: string;
+  dropCity: string;
+  goodsCategory: string;
+  weightKg: number;
+  total: number;
+  status: QuoteStatus;
+  paymentStatus: PaymentStatus;
+  advanceAmount: number | null;
+  verifiedByOwner: boolean;
+  deletedAt: string | null;
+  deleteReason: string | null;
+}
+
+interface CustomerRecord {
+  phone: string;
+  names: string[];
+  email: string | null;
+  /** Newest first. */
+  bookings: CustomerBooking[];
+  bookingCount: number;
+  removedCount: number;
+  paidCount: number;
+  /** Removed bookings are left out, so a spam run cannot inflate the value. */
+  totalBilled: number;
+  totalAdvances: number;
+  firstBookingAt: string;
+  lastBookingAt: string;
+}
+
+adminRouter.get(
+  '/admin/customers',
+  requireOwner,
+  asyncHandler(async (_req, res) => {
+    const quotes = await repo().listQuotes();
+    const groups = new Map<string, CustomerRecord>();
+
+    for (const quote of quotes) {
+      const key = phoneKey(quote.phone);
+      let record = groups.get(key);
+      if (!record) {
+        record = {
+          phone: quote.phone,
+          names: [],
+          email: null,
+          bookings: [],
+          bookingCount: 0,
+          removedCount: 0,
+          paidCount: 0,
+          totalBilled: 0,
+          totalAdvances: 0,
+          firstBookingAt: quote.createdAt,
+          lastBookingAt: quote.createdAt,
+        };
+        groups.set(key, record);
+      }
+
+      if (quote.createdAt >= record.lastBookingAt) {
+        record.lastBookingAt = quote.createdAt;
+        // Show the number the way the customer typed it most recently.
+        record.phone = quote.phone;
+      }
+      if (quote.createdAt <= record.firstBookingAt) record.firstBookingAt = quote.createdAt;
+      if (!record.names.includes(quote.customerName)) record.names.push(quote.customerName);
+      if (!record.email && quote.email) record.email = quote.email;
+
+      record.bookings.push({
+        ref: quote.ref,
+        createdAt: quote.createdAt,
+        customerName: quote.customerName,
+        dropCity: quote.dropCity,
+        goodsCategory: quote.goodsCategory,
+        weightKg: quote.weightKg,
+        total: quote.total,
+        status: quote.status,
+        paymentStatus: quote.paymentStatus,
+        advanceAmount: quote.advanceAmount,
+        verifiedByOwner: quote.verifiedByOwner,
+        deletedAt: quote.deletedAt,
+        deleteReason: quote.deleteReason,
+      });
+      record.bookingCount += 1;
+      if (quote.status === 'spam') {
+        record.removedCount += 1;
+      } else {
+        record.totalBilled += quote.total;
+      }
+      if (quote.paymentStatus === 'paid') {
+        record.paidCount += 1;
+        record.totalAdvances += quote.advanceAmount ?? 0;
+      }
+    }
+
+    const customers = [...groups.values()];
+    for (const customer of customers) {
+      customer.bookings.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    }
+    customers.sort(
+      (a, b) => b.bookingCount - a.bookingCount || b.lastBookingAt.localeCompare(a.lastBookingAt),
+    );
+
+    res.set('Cache-Control', 'no-store');
+    res.json({ customers });
+  }),
+);
+
+function scheduledIso(value: string): string {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    // 9 am in Madurai, not 9 am wherever the server happens to run.
+    return new Date(`${value}T09:00:00+05:30`).toISOString();
+  }
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) {
+    throw new AppError(400, 'invalid_date', 'Pick a valid date for the job.');
+  }
+  return parsed.toISOString();
+}
+
+adminRouter.get(
+  '/admin/jobs',
+  requireOwner,
+  asyncHandler(async (_req, res) => {
+    const [quotes, shipments] = await Promise.all([repo().listQuotes(), repo().listShipments()]);
+    res.set('Cache-Control', 'no-store');
+    res.json({ quotes, shipments });
+  }),
+);
+
+const jobSchema = z.object({
+  ref: text(20).min(5),
+  vehicleId: text(60).optional(),
+  pickupCity: text(60).min(2),
+  scheduledFor: z.string().trim().min(10).max(40),
+  note: optionalText(200),
+});
+
+adminRouter.post(
+  '/admin/jobs',
+  requireOwner,
+  asyncHandler(async (req, res) => {
+    const parsed = jobSchema.safeParse(req.body);
+    if (!parsed.success) {
+      throw new AppError(400, 'invalid_job', 'Check the vehicle, the pickup city and the date.', parsed.error.flatten());
+    }
+    const data = parsed.data;
+    const ref = data.ref.trim().toUpperCase();
+    const quote = await repo().findQuote(ref);
+    if (!quote) throw new AppError(404, 'quote_not_found', 'No quote with that reference.');
+    if (quote.status === 'spam') {
+      throw new AppError(409, 'quote_removed', 'That booking was removed as spam and cannot be confirmed.');
+    }
+    if (await repo().findShipment(ref)) {
+      throw new AppError(409, 'job_exists', 'That booking already has a job on it.');
+    }
+    const vehicle = await repo().vehicleById(data.vehicleId ?? quote.vehicleId);
+    if (!vehicle) throw new AppError(400, 'vehicle_not_found', 'Pick a vehicle from the fleet.');
+
+    const now = new Date().toISOString();
+    const shipment: Shipment = {
+      id: id('shp'),
+      ref,
+      vehicleId: vehicle.id,
+      plate: vehicle.plate,
+      status: 'booked',
+      pickupCity: data.pickupCity.trim(),
+      dropCity: quote.dropCity,
+      scheduledFor: scheduledIso(data.scheduledFor),
+      events: [{ status: 'booked', at: now, note: data.note ? data.note : 'Booking confirmed' }],
+    };
+
+    await repo().createShipment(shipment);
+    await repo().setQuoteStatus(ref, 'booked', ownerName(req.session?.email));
+    await repo().audit({
+      tableName: 'shipments',
+      rowId: shipment.id,
+      action: 'create',
+      oldValue: null,
+      newValue: shipment,
+      changedBy: ownerName(req.session?.email),
+    });
+    res.status(201).json({ shipment });
+  }),
+);
+
+const jobStatusSchema = z.object({
+  status: z.enum(['booked', 'loading', 'in_transit', 'delivered', 'declined']),
+  note: optionalText(200),
+});
+
+adminRouter.patch(
+  '/admin/jobs/:ref/status',
+  requireOwner,
+  asyncHandler(async (req, res) => {
+    const parsed = jobStatusSchema.safeParse(req.body);
+    if (!parsed.success) {
+      throw new AppError(400, 'invalid_status', 'That is not a job status.');
+    }
+    const ref = String(req.params.ref ?? '').toUpperCase().slice(0, 20);
+    const shipment = await repo().findShipment(ref);
+    if (!shipment) throw new AppError(404, 'job_not_found', 'No job with that reference.');
+    if (shipment.status === 'delivered' || shipment.status === 'declined') {
+      throw new AppError(409, 'job_closed', 'This job is closed and cannot be moved again.');
+    }
+    if (shipment.status === parsed.data.status) {
+      res.json({ shipment });
+      return;
+    }
+
+    const updated = await repo().updateShipmentStatus(
+      ref,
+      parsed.data.status,
+      ownerName(req.session?.email),
+      parsed.data.note ? parsed.data.note : null,
+    );
+    if (parsed.data.status === 'declined') {
+      await repo().setQuoteStatus(ref, 'declined', ownerName(req.session?.email));
+    }
+    res.json({ shipment: updated });
+  }),
+);
+
+const refundSchema = z.object({
+  /** Rupees. Left out, the whole payment is refunded. */
+  amount: z.number().int().min(1).max(1_000_000).optional(),
+  reason: optionalText(200),
+});
+
+adminRouter.post(
+  '/admin/quotes/:ref/refund',
+  requireOwner,
+  asyncHandler(async (req, res) => {
+    if (!paymentsEnabled) {
+      throw new AppError(503, 'payments_not_configured', 'Razorpay keys are not set on the server.');
+    }
+    const parsed = refundSchema.safeParse(req.body ?? {});
+    if (!parsed.success) throw new AppError(400, 'invalid_refund', 'Check the amount.');
+
+    const ref = String(req.params.ref ?? '').toUpperCase().slice(0, 20);
+    const quote = await repo().findQuote(ref);
+    if (!quote) throw new AppError(404, 'quote_not_found', 'No booking with that reference.');
+    if (quote.paymentStatus === 'refunded') {
+      throw new AppError(409, 'already_refunded', 'This advance has already been refunded.');
+    }
+    if (quote.paymentStatus !== 'paid' || !quote.razorpayPaymentId) {
+      throw new AppError(409, 'not_paid', 'There is no captured advance on this booking to refund.');
+    }
+
+    const refund = await razorpay<{ id: string; amount: number; status: string }>(
+      `/payments/${quote.razorpayPaymentId}/refund`,
+      {
+        method: 'POST',
+        body: {
+          ...(parsed.data.amount ? { amount: parsed.data.amount * 100 } : {}),
+          notes: { ref, reason: parsed.data.reason ?? '' },
+        },
+      },
+    );
+
+    const updated = await repo().updateQuotePayment(ref, {
+      paymentStatus: 'refunded',
+      refundId: refund.id,
+      refundedAt: new Date().toISOString(),
+    });
+    await repo().audit({
+      tableName: 'quotes',
+      rowId: quote.id,
+      action: 'refund',
+      oldValue: { paymentStatus: quote.paymentStatus },
+      newValue: { refundId: refund.id, amount: refund.amount / 100 },
+      changedBy: ownerName(req.session?.email),
+    });
+
+    res.json({ quote: updated, refund: { id: refund.id, amount: refund.amount / 100, status: refund.status } });
+  }),
+);
+
+adminRouter.post(
+  '/admin/quotes/:ref/verify',
+  requireOwner,
+  asyncHandler(async (req, res) => {
+    const ref = String(req.params.ref ?? '').toUpperCase().slice(0, 20);
+    const quote = await repo().findQuote(ref);
+    if (!quote) throw new AppError(404, 'quote_not_found', 'No quote with that reference.');
+    if (quote.status === 'spam') throw new AppError(409, 'quote_removed', 'That booking was removed as spam.');
+    const verified = await repo().updateQuotePayment(ref, {
+      verifiedByOwner: true,
+      verifiedAt: new Date().toISOString(),
+    });
+    await repo().audit({
+      tableName: 'quotes',
+      rowId: quote.id,
+      action: 'verify',
+      oldValue: { verifiedByOwner: quote.verifiedByOwner },
+      newValue: { verifiedByOwner: true },
+      changedBy: ownerName(req.session?.email),
+    });
+    res.json({ quote: verified });
+  }),
+);
+
+async function queueNotice(input: {
+  ref: string;
+  phone: string | null;
+  email: string | null;
+  subject: string;
+  body: string;
+}): Promise<NotificationRow[]> {
+  const targets: { channel: NotificationRow['channel']; to: string }[] = [];
+  if (input.phone) targets.push({ channel: 'whatsapp', to: input.phone });
+  if (input.email) targets.push({ channel: 'email', to: input.email });
+
+  const queued: NotificationRow[] = [];
+  for (const target of targets) {
+    const row: NotificationRow = {
+      id: id('ntf'),
+      ref: input.ref,
+      channel: target.channel,
+      to: target.to,
+      subject: input.subject,
+      body: input.body,
+      status: 'queued',
+      error: null,
+      createdAt: new Date().toISOString(),
+      sentAt: null,
+    };
+    await repo().createNotification(row);
+    const result = await deliver(row);
+    const updated = await repo().updateNotification(row.id, {
+      status: result.status,
+      error: result.error,
+      sentAt: result.status === 'sent' ? new Date().toISOString() : null,
+    });
+    if (updated) queued.push(updated);
+  }
+  return queued;
+}
+
+const deleteSchema = z.object({
+  reason: text(200).min(3),
+  /** Left out, the server decides per channel: a contact that looks fake gets no message. */
+  notify: z.boolean().optional(),
+});
+
+adminRouter.post(
+  '/admin/quotes/:ref/delete',
+  requireOwner,
+  asyncHandler(async (req, res) => {
+    const parsed = deleteSchema.safeParse(req.body);
+    if (!parsed.success) {
+      throw new AppError(400, 'reason_required', 'Give a short reason before removing a booking.');
+    }
+    const ref = String(req.params.ref ?? '').toUpperCase().slice(0, 20);
+    const quote = await repo().findQuote(ref);
+    if (!quote) throw new AppError(404, 'quote_not_found', 'No quote with that reference.');
+    if (quote.status === 'spam') {
+      res.json({ quote, notifications: [] });
+      return;
+    }
+
+    // notify === false: stay silent. Left out: only the contacts that look real
+    // are messaged, so a fake number typed to book is not messaged back.
+    const auto = parsed.data.notify === undefined;
+    const phone = auto ? (looksRealPhone(quote.phone) ? quote.phone : null) : quote.phone;
+    const email = auto ? (looksRealEmail(quote.email) ? quote.email : null) : quote.email;
+    const notified = parsed.data.notify === false ? false : Boolean(phone || email);
+
+    const removed = await repo().updateQuotePayment(ref, {
+      status: 'spam',
+      deletedAt: new Date().toISOString(),
+      deleteReason: parsed.data.reason,
+    });
+    await repo().audit({
+      tableName: 'quotes',
+      rowId: quote.id,
+      action: 'delete',
+      oldValue: { status: quote.status },
+      newValue: { status: 'spam', reason: parsed.data.reason, notified },
+      changedBy: ownerName(req.session?.email),
+    });
+
+    const notifications =
+      notified && (phone || email)
+        ? await queueNotice({
+            ref,
+            phone,
+            email,
+            subject: `Booking ${ref} removed`,
+            body: `Booking ${ref} was removed by Almathina Goods Carriers as spam.\n${ref} முன்பதிவு உரிமையாளரால் நீக்கப்பட்டது.\nIf this was a real booking, call 97900 51777 or 91597 08500 and we will restore it.`,
+          })
+        : [];
+
+    res.json({ quote: removed, notifications, notified });
+  }),
+);
+
+adminRouter.get(
+  '/admin/notifications',
+  requireOwner,
+  asyncHandler(async (_req, res) => {
+    res.set('Cache-Control', 'no-store');
+    res.json({ notifications: await repo().listNotifications(100) });
+  }),
+);
+
+adminRouter.post(
+  '/admin/notifications/:id/retry',
+  requireOwner,
+  asyncHandler(async (req, res) => {
+    const id = String(req.params.id ?? '').slice(0, 64);
+    const row = (await repo().listNotifications(200)).find((item) => item.id === id);
+    if (!row) throw new AppError(404, 'notification_not_found', 'No message with that id.');
+    const result = await deliver(row);
+    const updated = await repo().updateNotification(id, {
+      status: result.status,
+      error: result.error,
+      sentAt: result.status === 'sent' ? new Date().toISOString() : null,
+    });
+    res.json({ notification: updated });
   }),
 );
 
@@ -350,6 +800,45 @@ adminRouter.post(
     };
     await repo().createMedia(media, req.session?.email ?? 'owner');
     res.status(201).json({ media });
+  }),
+);
+
+adminRouter.post(
+  '/admin/vehicles/:vehicleId/photo',
+  requireOwner,
+  upload.single('file'),
+  asyncHandler(async (req, res) => {
+    const vehicle = await repo().vehicleById(String(req.params.vehicleId));
+    if (!vehicle) throw new AppError(404, 'not_found', 'No such vehicle.');
+    const file = req.file;
+    if (!file) throw new AppError(400, 'no_file', 'Choose a photo of the vehicle.');
+    const rule = ALLOWED[file.mimetype];
+    if (!rule || rule.kind !== 'photo') {
+      throw new AppError(415, 'bad_type', 'A vehicle photo must be a JPEG, PNG or WebP image.');
+    }
+    if (file.size > rule.max) {
+      throw new AppError(413, 'too_large', `That photo is larger than ${Math.round(rule.max / 1024 / 1024)} MB.`);
+    }
+
+    const dir = path.join(env.dataDir, 'media');
+    fs.mkdirSync(dir, { recursive: true });
+    const name = `${id('veh-photo')}${rule.ext}`;
+    fs.writeFileSync(path.join(dir, name), file.buffer);
+
+    const updated = await repo().updateVehicle(vehicle.id, { photoUrl: `/media/${name}` });
+    // Uploads from this console live under /media, so the replaced one can go.
+    if (vehicle.photoUrl?.startsWith('/media/')) {
+      fs.rmSync(path.join(dir, path.basename(vehicle.photoUrl)), { force: true });
+    }
+    await repo().audit({
+      tableName: 'vehicles',
+      rowId: vehicle.id,
+      action: 'photo',
+      oldValue: { photoUrl: vehicle.photoUrl },
+      newValue: { photoUrl: updated?.photoUrl ?? null },
+      changedBy: req.session?.email ?? 'owner',
+    });
+    res.status(201).json({ vehicle: updated });
   }),
 );
 
