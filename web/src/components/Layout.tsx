@@ -1,5 +1,6 @@
 import { Outlet } from 'react-router-dom';
 import { useBusinessData } from '../lib/business';
+import { Assistant } from './Assistant';
 import { Footer } from './Footer';
 import { Nav } from './Nav';
 
@@ -19,6 +20,7 @@ export function Layout() {
         <Outlet />
       </main>
       <Footer profile={data.profile} />
+      <Assistant />
     </div>
   );
 }
