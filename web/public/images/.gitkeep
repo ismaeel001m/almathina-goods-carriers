@@ -1,0 +1,4 @@
+Drop the vehicle and job photographs in this folder, then ask for them to be
+wired into the site. File names do not matter; the plates and job are what they
+get captioned with. Images uploaded from /admin/business go through the media
+table instead and land in the same gallery.

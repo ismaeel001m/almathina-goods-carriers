@@ -39,6 +39,7 @@ export function Home() {
   const navigate = useNavigate();
   const [ref, setRef] = useState('');
   const profile = data.profile;
+  const photos = data.media.filter((item) => item.kind === 'photo');
 
   const faqs = [1, 2, 3, 4, 5, 6].map((index) => ({
     question: t(`home.faq.${index}.q` as 'home.faq.1.q'),
@@ -233,6 +234,14 @@ export function Home() {
               return (
                 <Reveal key={vehicle.id} delay={index * 40}>
                   <div className="card flex h-full flex-col p-5">
+                    {vehicle.photoUrl ? (
+                      <img
+                        src={vehicle.photoUrl}
+                        alt={`${vehicle.class} ${maskPlate(vehicle.plate)}`}
+                        className="mb-4 h-36 w-full rounded-btn object-cover"
+                        loading="lazy"
+                      />
+                    ) : null}
                     <div className="flex items-start justify-between gap-3">
                       <div>
                         <p className="font-display text-[17px] text-bone">{vehicle.class}</p>
@@ -263,9 +272,29 @@ export function Home() {
         </div>
       </section>
 
+      {photos.length > 0 ? (
+        <section className="container-page py-16">
+          <Reveal>
+            <SectionHeading eyebrow="05" title={t('home.photos.title')} sub={t('home.photos.sub')} />
+          </Reveal>
+          <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {photos.map((photo, index) => (
+              <Reveal key={photo.id} delay={index * 40}>
+                <img
+                  src={photo.url}
+                  alt={pick(photo.altTa, photo.altEn) || 'Almathina Goods Carriers vehicle'}
+                  className="h-64 w-full rounded-card border border-bone/10 object-cover"
+                  loading="lazy"
+                />
+              </Reveal>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
       <section className="container-page py-16">
         <Reveal>
-          <SectionHeading eyebrow="05" title={t('home.how.title')} />
+          <SectionHeading eyebrow={photos.length > 0 ? '06' : '05'} title={t('home.how.title')} />
         </Reveal>
         <ol className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
           {[1, 2, 3, 4].map((index, position) => (
