@@ -54,10 +54,14 @@ export const attachSession: RequestHandler = async (req, _res, next) => {
           .eq('id', data.user.id)
           .maybeSingle();
         const role = String((profile as { role?: string } | null)?.role ?? 'customer');
+        const email = String((profile as { email?: string } | null)?.email ?? data.user.email ?? '');
+        // A valid token is not enough. Only the configured owner address may act
+        // as owner, so a stray account or a wrongly seeded profiles row cannot.
+        const isOwnerAddress = email.trim().toLowerCase() === env.ownerEmail;
         req.session = {
           userId: data.user.id,
-          email: String((profile as { email?: string } | null)?.email ?? data.user.email ?? ''),
-          role: ROLES.includes(role as Role) ? (role as Role) : 'customer',
+          email,
+          role: isOwnerAddress && ROLES.includes(role as Role) ? (role as Role) : 'customer',
         };
       }
     }
