@@ -5,7 +5,9 @@ import { useI18n } from '../i18n';
 import { useBusinessData } from '../lib/business';
 import { ApiError, api } from '../lib/api';
 import { formatPhone, phoneHref, rupees } from '../lib/useBusiness';
+import { maskPlate } from '../lib/format';
 import { DECLARATION } from '../content/restrictedGoods';
+import { loadCheckout } from '../lib/razorpay';
 import { Field, Reveal, btnGhost, btnPrimary } from '../components/ui';
 import type { EstimateResponse, GoodsCategory, QuoteResponse } from '../lib/types';
 
@@ -74,6 +76,9 @@ export function QuotePage() {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<QuoteResponse | null>(null);
+  const [pay, setPay] = useState<{ state: 'idle' | 'starting' | 'open' | 'paid' | 'failed'; message?: string }>({
+    state: 'idle',
+  });
 
   const [form, setForm] = useState<FormState>({
     pickupPincode: '',
@@ -204,6 +209,44 @@ export function QuotePage() {
     }
   };
 
+  const startPayment = async () => {
+    if (!result) return;
+    setPay({ state: 'starting' });
+    try {
+      const order = await api.createPaymentOrder(result.ref);
+      const ready = await loadCheckout();
+      if (!ready || !window.Razorpay) {
+        setPay({ state: 'failed', message: t('pay.checkoutUnavailable') });
+        return;
+      }
+      const checkout = new window.Razorpay({
+        key: order.keyId,
+        amount: order.amount,
+        currency: order.currency,
+        name: order.name,
+        description: order.description,
+        order_id: order.orderId,
+        prefill: order.prefill,
+        theme: { color: '#C9A227' },
+        handler: async (response) => {
+          try {
+            await api.verifyPayment(response);
+            setPay({ state: 'paid' });
+          } catch {
+            setPay({ state: 'failed', message: t('pay.verifyFailed') });
+          }
+        },
+        modal: {
+          ondismiss: () => setPay((current) => (current.state === 'paid' ? current : { state: 'idle' })),
+        },
+      });
+      checkout.open();
+      setPay({ state: 'open' });
+    } catch (caught) {
+      setPay({ state: 'failed', message: caught instanceof ApiError ? caught.message : t('common.error') });
+    }
+  };
+
   if (result) {
     return (
       <div className="container-page py-16">
@@ -235,6 +278,39 @@ export function QuotePage() {
                 <dd className="font-mono text-bone/90">{result.plateMasked}</dd>
               </div>
             </dl>
+          </div>
+
+          <div className="mt-4 rounded-btn border border-bone/15 bg-ink p-4">
+            {pay.state === 'paid' ? (
+              <>
+                <p className="text-[13.5px] text-signal-green">{t('pay.paid')}</p>
+                <p className="mt-1 text-[12px] leading-relaxed text-slate">{t('pay.paidNote')}</p>
+              </>
+            ) : result.paymentsEnabled ? (
+              <>
+                <p className="font-mono text-[10.5px] uppercase tracking-[0.16em] text-slate">{t('pay.advanceTitle')}</p>
+                <p className="mt-1 font-mono text-[21px] text-bone">{rupees(result.advanceAmount)}</p>
+                <p className="mt-1 text-[12px] leading-relaxed text-slate">
+                  {t('pay.advanceNote')} ({result.advancePercent}%)
+                </p>
+                <button
+                  type="button"
+                  disabled={pay.state === 'starting' || pay.state === 'open'}
+                  onClick={() => void startPayment()}
+                  className={`${btnPrimary} mt-3`}
+                >
+                  {pay.state === 'starting' || pay.state === 'open' ? t('pay.paying') : t('pay.pay')}
+                </button>
+                {pay.message ? (
+                  <p className="mt-2 text-[12px] leading-relaxed text-signal-red/90">{pay.message}</p>
+                ) : null}
+              </>
+            ) : (
+              <>
+                <p className="font-mono text-[10.5px] uppercase tracking-[0.16em] text-slate">{t('pay.advanceTitle')}</p>
+                <p className="mt-1 text-[12.5px] leading-relaxed text-slate">{t('pay.off')}</p>
+              </>
+            )}
           </div>
 
           <div className="mt-5 flex flex-wrap gap-2.5">
@@ -381,6 +457,14 @@ export function QuotePage() {
                               : 'border-bone/15 hover:border-gold/40'
                         }`}
                       >
+                        {vehicle.photoUrl ? (
+                          <img
+                            src={vehicle.photoUrl}
+                            alt={`${vehicle.class} ${maskPlate(vehicle.plate)}`}
+                            className="mb-2.5 h-20 w-full rounded-[3px] object-cover"
+                            loading="lazy"
+                          />
+                        ) : null}
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-[14.5px] text-bone">{vehicle.class}</span>
                           {recommended === vehicle.id ? (

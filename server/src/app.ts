@@ -10,6 +10,7 @@ import { errorHandler, notFound } from './middleware/errors.js';
 import { publicRouter } from './routes/public.js';
 import { quoteRouter } from './routes/quotes.js';
 import { adminRouter } from './routes/admin.js';
+import { paymentsRouter, razorpayWebhook } from './routes/payments.js';
 import { adapterName } from './repo/index.js';
 
 export function createApp() {
@@ -39,6 +40,10 @@ export function createApp() {
     }),
   );
 
+  // The payment webhook is signed over the exact bytes, so it must be mounted
+  // before the JSON parser and read as a raw buffer.
+  app.post('/api/payments/webhook', express.raw({ type: '*/*', limit: '1mb' }), razorpayWebhook);
+
   app.use(express.json({ limit: '100kb' }));
   app.use(sameOrigin);
   app.use(attachSession);
@@ -59,6 +64,7 @@ export function createApp() {
 
   app.use('/api', publicRouter);
   app.use('/api', quoteRouter);
+  app.use('/api', paymentsRouter);
   app.use('/api', adminRouter);
 
   const mediaDir = path.join(env.dataDir, 'media');
