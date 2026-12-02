@@ -32,7 +32,7 @@ export const TERMS: LegalPageContent = {
   sections: [
     s(p('நிறுவனம்', 'The firm'), [
       p(
-        'அல்மதினா குட்ஸ் கேரியர்ஸ், உரிமையாளர் எம். முகமது செய்யது அனீஸ். அன்சாரி நகர் 7வது தெரு, மகாபூப்பாளையம், மதுரை 625016. தொலைபேசி 97900 51777 மற்றும் 91597 08500.',
+        'அல்மதினா குட்ஸ் கேரியர்ஸ், உரிமையாளர் எம். முகமது செய்யது அனீஸ். அன்சாரி நகர் 7வது தெரு, மகபூபாளையம், மதுரை 625016. தொலைபேசி 97900 51777 மற்றும் 91597 08500.',
         'Almathina Goods Carriers, proprietor Mohammed Syed Anees M, Ansari Nagar 7th Street, Mahaboobpalayam, Madurai 625016. Phone 97900 51777 and 91597 08500.',
       ),
     ]),
@@ -70,6 +70,34 @@ export const TERMS: LegalPageContent = {
         'A consignment above ₹50,000 in value needs an e-way bill number. Without it the load is not picked up.',
       ),
     ]),
+    s(p('முன்பதிவு சரிபார்ப்பு மற்றும் நீக்கம்', 'Verification and removal of bookings'), [
+      p(
+        'இணையதளத்தில் வரும் ஒவ்வொரு முன்பதிவும் உரிமையாளர் பார்த்து உறுதி செய்த பிறகுதான் வேலையாகும். அதுவரை எந்த வாகனமும் ஒதுக்கப்படாது, எந்த நேரமும் உறுதியாகாது.',
+        'A booking made on this website becomes a job only after the owner has seen and confirmed it. Until then no vehicle is reserved and no time is promised.',
+      ),
+      p(
+        'தவறான பெயர், பொய்யான தொலைபேசி எண், வேலைக்கு சம்பந்தமில்லாத விவரம், அல்லது ஒரே எண்ணிலிருந்து திரும்பத் திரும்ப வரும் போலி முன்பதிவு என உரிமையாளருக்குத் தோன்றினால், அந்த முன்பதிவை அவர் நீக்கலாம். கொடுக்கப்பட்ட தொலைபேசி எண் அல்லது மின்னஞ்சல் உண்மையானதாகத் தெரிந்தால் மட்டுமே நீக்க அறிவிப்பு வாட்ஸ்அப் அல்லது மின்னஞ்சலில் செல்லும்; போலியாகத் தெரிந்த தொடர்புக்கு எந்த செய்தியும் அனுப்பப்படாது. ஒரு உண்மையான முன்பதிவாக இருந்தால், முன்பதிவு எண்ணுடன் அழைத்தால் போதும்.',
+        'Where a booking carries a false name, a phone number that does not answer, details unrelated to the work, or repeats as a fake from the same number, the owner may remove it. A removal notice goes by WhatsApp or email only where the contact given looks genuine; a contact that looks fake is not messaged at all, so a removal never turns into a message to a number typed at random. If a real booking was removed, call with the booking number and it is restored.',
+      ),
+      p(
+        'நீக்கம் தவறாக இருந்ததாக நினைத்தால், முன்பதிவு எண்ணுடன் அழைத்தால் அது மீண்டும் கொண்டு வரப்படும். நீக்கப்பட்ட முன்பதிவின் பதிவு எங்கள் கணக்கில் ஆறு மாதம் வைத்திருக்கப்படும்.',
+        'If a removal was a mistake, call with the booking number and it is restored. The record of a removed booking is kept in our accounts for six months.',
+      ),
+    ]),
+    s(p('நாங்கள் அனுப்பும் செய்திகள்', 'Messages we send'), [
+      p(
+        'முன்பதிவு உறுதி, நீக்க அறிவிப்பு, முன்பண ரசீது மற்றும் பில் ஆகியவை நீங்கள் கொடுத்த வாட்ஸ்அப் எண் அல்லது மின்னஞ்சலுக்கு அனுப்பப்படும். அனுப்பிய செய்தி சென்றதா என்பது எங்கள் பலகையில் பதிவாகும்; தோல்வியடைந்தால் ஊழியர் மீண்டும் அனுப்புவார்.',
+        'Booking confirmations, removal notices, advance receipts and bills are sent to the WhatsApp number or email address you give. Whether each message went out is recorded on our console, and staff resend anything that failed.',
+      ),
+      p(
+        'இந்த செய்திகள் வாட்ஸ்அப் அல்லது உங்கள் மின்னஞ்சல் வழங்குநரைச் சார்ந்தவை. அவற்றின் தாமதத்திற்கு நாங்கள் பொறுப்பல்ல, ஆனால் எங்கள் பக்கத்தில் அனுப்பப்பட்டதா என்பதைச் சொல்ல முடியும்.',
+        'These messages travel over WhatsApp and your email provider. We are not responsible for their delay, but we can tell you from our own record whether a message was sent.',
+      ),
+      p(
+        'இணையதளத்தில் உள்ள உதவி பலகம் உரிமையாளர் வெளியிட்ட தகவலை மட்டுமே மீண்டும் சொல்லும். அது விலை உறுதிமொழி அல்ல; உறுதியான விலை போனில் உரிமையாளர் சொல்வதே.',
+        'The help panel on this site only repeats information the owner has published. It is not a quotation; the price the owner gives on the phone is the one that applies.',
+      ),
+    ]),
     s(p('ஏற்றுதல், இறக்குதல் மற்றும் காத்திருப்பு', 'Loading, unloading and detention'), [
       p(
         'ஏற்றும் உதவி தனி கட்டணம். இறக்கும்போது இரண்டு மணி நேரம் இலவசம்; அதற்குப் பிறகு மணி நேரத்திற்கு ₹500 காத்திருப்புக் கட்டணம்.',
@@ -83,7 +111,7 @@ export const TERMS: LegalPageContent = {
     s(p('பொறுப்பு மற்றும் காப்பீடு', 'Liability and insurance'), [
       p(
         'அறிவிக்கப்பட்ட மதிப்பு இல்லாத சரக்கு அனுப்புநர் பொறுப்பில் கொண்டு செல்லப்படும். காப்பீடு வாங்கப்பட்டால், எங்கள் பொறுப்பு அறிவிக்கப்பட்ட மதிப்புக்கு மட்டுமே, அதற்கு மேல் இல்லை.',
-        'Goods travel at the consignor risk unless a declared value is recorded. Where insurance is taken, our liability is limited to the declared value and not beyond it.',
+        'Goods travel at the consignor\u2019s risk unless a declared value is recorded. Where insurance is taken, our liability is limited to the declared value and not beyond it.',
       ),
       p(
         'இயற்கையான குறைபாடு, தவறான பேக்கிங், அனுப்புநர் ஏற்றியபோது ஏற்பட்ட சேதம், எரிபொருள் தட்டுப்பாடு, வேலைநிறுத்தம், வெள்ளம், புயல் அல்லது அரசு தடை ஆகியவற்றால் ஏற்படும் இழப்புக்கு நாங்கள் பொறுப்பல்ல.',
@@ -138,7 +166,7 @@ export const PRIVACY: LegalPageContent = {
   sections: [
     s(p('யார் பொறுப்பு', 'Who is responsible'), [
       p(
-        'தரவு பொறுப்பாளர் அல்மதினா குட்ஸ் கேரியர்ஸ். முகவரி அன்சாரி நகர் 7வது தெரு, மகாபூப்பாளையம், மதுரை 625016. மின்னஞ்சல் almathinatransportation@gmail.com. புகார் அதிகாரி எம். முகமது செய்யது அனீஸ், 97900 51777.',
+        'தரவு பொறுப்பாளர் அல்மதினா குட்ஸ் கேரியர்ஸ். முகவரி அன்சாரி நகர் 7வது தெரு, மகபூபாளையம், மதுரை 625016. மின்னஞ்சல் almathinatransportation@gmail.com. புகார் அதிகாரி எம். முகமது செய்யது அனீஸ், 97900 51777.',
         'The data fiduciary is Almathina Goods Carriers, Ansari Nagar 7th Street, Mahaboobpalayam, Madurai 625016. Email almathinatransportation@gmail.com. The grievance officer is Mohammed Syed Anees M on 97900 51777.',
       ),
     ]),
