@@ -15,7 +15,7 @@ insert into public.business_profile (
   'Mohammed Syed Anees M',
   '9790051777', '9159708500', '9790051777',
   'almathinatransportation@gmail.com',
-  'அன்சாரி நகர் 7வது தெரு, மகாபூப்பாளையம், மதுரை 625016',
+  'அன்சாரி நகர் 7வது தெரு, மகபூபாளையம், மதுரை 625016',
   'Ansari Nagar 7th Street, Mahaboobpalayam, Madurai 625016',
   '625016', 'Madurai',
   'https://maps.google.com/?q=W4C3%2BWM3+Madurai',

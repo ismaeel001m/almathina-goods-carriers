@@ -57,7 +57,7 @@ export const SERVICES: ServiceCopy[] = [
     summaryTa: 'நூறு கிலோ முதல் ஒரு டன் வரை. முழு வாகனத்திற்கு பணம் செலவு செய்ய வேண்டாம்.',
     summaryEn: 'From 100 kg to a tonne. You do not pay for a whole body when you have half a load.',
     movesTa: ['சில பெட்டிகள்', 'ஒரு பிரிட்ஜ்', 'இருசக்கர வாகனம்', 'சிறிய இயந்திரம்'],
-    movesEn: ['A few boxes', 'One fridge', 'A two wheeler', 'Small machinery'],
+    movesEn: ['A few boxes', 'One fridge', 'A two-wheeler', 'Small machinery'],
   },
   {
     slug: 'mini-truck',

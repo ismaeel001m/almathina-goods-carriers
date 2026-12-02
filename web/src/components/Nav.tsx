@@ -61,6 +61,12 @@ export function Nav({ profile }: { profile: BusinessProfile }) {
         scrolled ? 'border-bone/10 bg-ink/92 backdrop-blur-md' : 'border-transparent bg-ink'
       }`}
     >
+      <div className="border-b border-gold/15 bg-ink-2">
+        <p className="container-page flex h-7 items-center justify-center font-mono text-[10px] uppercase tracking-[0.3em] text-gold/90">
+          In the name of Allah
+        </p>
+      </div>
+
       <div className="container-page flex h-[68px] items-center justify-between gap-4">
         <Logo />
 

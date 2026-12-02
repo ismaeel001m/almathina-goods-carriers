@@ -15,7 +15,7 @@ const profile: BusinessProfile = {
   phone2: '9159708500',
   whatsapp: '9790051777',
   email: 'almathinatransportation@gmail.com',
-  addressTa: 'அன்சாரி நகர் 7வது தெரு, மகாபூப்பாளையம், மதுரை 625016',
+  addressTa: 'அன்சாரி நகர் 7வது தெரு, மகபூபாளையம், மதுரை 625016',
   addressEn: 'Ansari Nagar 7th Street, Mahaboobpalayam, Madurai 625016',
   pincode: '625016',
   city: 'Madurai',
@@ -78,7 +78,7 @@ const vehicles: Vehicle[] = [
   vehicle('veh-dost', 'Dost', 'Ashok Leyland Dost', 'TN 63 U 6157', 'covered', 1500, 'Dost', 'இரண்டு அறை வீடு, அலுவலகம்', 'Two bedroom house, office', 3),
   vehicle('veh-407-covered', '407', 'Tata 407', 'TN 31 CY 9250', 'covered', 2500, '407', 'இரண்டு அல்லது மூன்று அறை வீடு', 'Two or three bedroom house', 4),
   vehicle('veh-407-open', '407', 'Tata 407', 'TN 64 T 4311', 'high_side', 2500, '407', 'குடோன் சரக்கு, பெரிய பெட்டிகள்', 'Godown stock, bulk cartons', 5),
-  vehicle('veh-lcv', 'LCV', 'LCV truck', 'TN 31 CV 9250', 'covered', 4000, null, 'உள்ளூர் முழு சரக்கு', 'Local full loads', 6),
+  vehicle('veh-lcv', '407', 'Tata 407 (blue, tall open sides)', 'TN 31 CV 9250', 'high_side', 2500, '407', 'உயர் பக்கவாட்டுடன் கூடிய திறந்த உடல். குடோன் சரக்கு, பெரிய பெட்டிகள்', 'Tall open sides. Godown stock, bulk cartons', 6),
 ];
 
 const services: ServiceRow[] = SERVICES.map((service, index) => ({
