@@ -28,6 +28,12 @@ npm run dev:web         # site on http://127.0.0.1:5173
 The site proxies `/api` and `/media` to the API in development, so there is no
 CORS setup to do.
 
+`web/package.json` pins Rollup to its WebAssembly build
+(`npm:@rollup/wasm-node`). Rollup's native Windows binary is blocked by
+Application Control on some machines (`ERR_DLOPEN_FAILED` on
+`rollup.win32-x64-msvc.node`), and the wasm build works everywhere. Remove that
+line only if every machine you build on can load the native binary.
+
 Without Supabase credentials the API uses a local file store at
 `server/.data/db.json`, seeded from `server/src/data/seed.ts`. That is for
 development only: production uses the Supabase adapter.
