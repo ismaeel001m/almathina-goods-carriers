@@ -50,12 +50,70 @@ Run in order in the Supabase SQL editor, or with the Supabase CLI:
 1. `server/migrations/0001_init.sql` tables and indexes
 2. `server/migrations/0002_rls.sql` owner-only writes, public reads of published rows, storage policies
 3. `server/migrations/0003_seed.sql` business facts, rate cards, six vehicles, eight services
+4. `server/migrations/0004_jobs.sql` shipment status history, declined status, quote pickup city
+5. `server/migrations/0005_payments.sql` payment status, orders, refunds, webhook log
+6. `server/migrations/0006_moderation.sql` owner verification, spam removal, notification outbox
 
 Then create the owner account in Supabase Auth and insert its `profiles` row with
 `role = 'owner'`, as the comment at the end of `0003_seed.sql` describes.
 
 Set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in `server/.env` (production:
 Render environment variables). The API switches adapter automatically.
+
+## Owner sign in
+
+`/admin/business` uses Supabase email one-time codes. The owner types
+`almathinatransportation@gmail.com`, receives a six digit code, and the browser
+trades it for a Supabase session. `web/src/lib/supabase.ts` attaches that access
+token to every API call, and `server/src/middleware/auth.ts` verifies it with
+Supabase Auth on each request and reads the role from `profiles`.
+
+Two independent locks keep it to one person:
+
+- the browser refuses to request a code for any address other than `VITE_OWNER_EMAIL`;
+- the server downgrades any token whose email is not `OWNER_EMAIL` to `customer`, even if a
+  `profiles` row says otherwise.
+
+With no Supabase credentials the console is not open, it is unreachable, and it
+shows the setup steps instead. `DEV_OWNER=true` is the only way in locally, and
+only when `NODE_ENV` is not `production`.
+
+### Configuring it once the Supabase project exists
+
+1. Authentication → Providers: keep **Email** enabled, and set the **Magic Link**
+   template to show `{{ .Token }}`. Supabase sends the same email for codes and
+   links; this is what makes the six digit code appear.
+2. Authentication → URL Configuration: add the deployed site as the Site URL and
+   `http://127.0.0.1:5173` plus `http://localhost:5173` as redirect URLs, so local
+   testing works too.
+3. Authentication → Users → Add user: `almathinatransportation@gmail.com`.
+   Confirm the address. Sign in only creates sessions, it does not create users
+   (`shouldCreateUser: false`), so an unknown address cannot get a code.
+4. Run the three migrations, then the profile insert at the end of
+   `0003_seed.sql` with `role = 'owner'`.
+5. Vercel environment variables (all public, baked in at build time, redeploy after
+   changing):
+
+   | Variable | Value |
+   |---|---|
+   | `VITE_SUPABASE_URL` | `https://<project>.supabase.co` |
+   | `VITE_SUPABASE_ANON_KEY` | the `anon` / publishable key |
+   | `VITE_OWNER_EMAIL` | `almathinatransportation@gmail.com` |
+   | `VITE_API_URL` | the Render API origin, if the API is not proxied from the same site |
+
+6. Render environment variables:
+
+   | Variable | Value |
+   |---|---|
+   | `SUPABASE_URL` | `https://<project>.supabase.co` |
+   | `SUPABASE_SERVICE_ROLE_KEY` | the service role key, server only |
+   | `OWNER_EMAIL` | `almathinatransportation@gmail.com` |
+   | `CORS_ORIGIN` | `https://<the site>`, comma separated if there is more than one |
+   | `NODE_ENV` | `production`, which disables `DEV_OWNER` and `DEV_ROLE_SWITCH` |
+
+The service role key never goes in a `VITE_` variable, in `web/`, or in this
+repository. To revoke access, delete the user's sessions in Supabase
+Authentication → Users; nothing else has to change.
 
 ## API
 
@@ -71,12 +129,128 @@ Render environment variables). The API switches adapter automatically.
 | `PATCH /api/admin/rates/:rateClass` | owner |
 | `PATCH /api/admin/services/:slug` | owner |
 | `POST/PATCH /api/admin/media`, `POST /api/admin/media/upload` | owner |
+| `POST /api/admin/vehicles/:id/photo` | owner, uploads that vehicle's photo and drops the one it replaces; `PATCH /api/admin/vehicles/:id` with `photoUrl: null` clears it |
 | `GET /api/admin/quotes` | owner |
+| `POST /api/payments/order` | public, creates a Razorpay order for the advance |
+| `POST /api/payments/verify` | public, checks the checkout signature |
+| `POST /api/payments/webhook` | Razorpay only, HMAC verified over the raw body |
+| `POST /api/admin/quotes/:ref/refund` | owner |
+| `POST /api/admin/quotes/:ref/verify` | owner, marks a booking checked |
+| `POST /api/admin/quotes/:ref/delete` | owner, removes a booking as spam with a reason; `notify: false` stays silent, omitted only messages a contact that looks real |
+| `GET /api/admin/customers` | owner, every booking grouped by phone number with its totals and resolved |
+| `GET /api/admin/notifications` | owner, the customer message log |
+| `POST /api/admin/notifications/:id/retry` | owner, resends one message |
+| `GET /api/admin/jobs` | owner, every quote and every job |
+| `POST /api/admin/jobs` | owner, confirms a quote into a job |
+| `PATCH /api/admin/jobs/:ref/status` | owner, moves a job and appends history |
 | `POST /api/admin/publish` | owner |
 
 Every owner route is enforced twice: `requireOwner` on the server and a row level
 security policy in Postgres. The UI merely hides what the other two already
 refuse.
+
+## Advance payments
+
+A booking can take an advance online through Razorpay, `ADVANCE_PERCENT` of the
+total (20 by default). The freight balance stays on delivery, as the terms say.
+
+How it runs: the success screen asks for an order, the server creates it with
+Razorpay and stores the order id on the quote, Razorpay checkout opens in place,
+and the browser posts the signed result back to `/api/payments/verify`. The
+webhook catches anything the browser never reported, including a customer who
+closes the tab. Its signature is checked over the raw request body, which is why
+that route is mounted with `express.raw` before the JSON parser. Every delivery
+is recorded in `payment_events`, and the status writes are idempotent, so a
+repeated event cannot double-charge or double-mark anything.
+
+Refunds are issued from the console: the bookings table shows the advance and a
+Refund button on anything paid, which refunds in full through Razorpay and marks
+the quote `refunded`.
+
+With no Razorpay keys the whole feature stays off: the success screen says the
+advance is paid by phone, and the three payment routes answer `503`.
+
+### Keys
+
+Set these on Render, never in `web/`:
+
+| Variable | Where it comes from |
+|---|---|
+| `RAZORPAY_KEY_ID` | Razorpay dashboard → Account & Settings → API Keys. `rzp_test_...` while testing, `rzp_live_...` once live |
+| `RAZORPAY_KEY_SECRET` | Shown once when the key is generated. Server only |
+| `RAZORPAY_WEBHOOK_SECRET` | A secret you type yourself when creating the webhook |
+| `ADVANCE_PERCENT` | Optional, defaults to 20 |
+
+Webhook URL: `https://<your render api>/api/payments/webhook`, subscribed to
+`payment.captured`, `payment.failed` and `order.paid`.
+
+## Owner control over bookings
+
+A booking is not a job until the owner confirms it. The quote inbox has two
+controls on every row:
+
+- **Verify** marks a booking as checked, so it no longer sits in the
+  unverified pile. Nothing is verified on the customer's say so.
+- **Delete as spam** opens a short panel: a reason and a notice checkbox. It
+  then marks the booking `spam`. The customer's tracking page returns 404 for it
+  and it can never be confirmed into a job. The row, the reason and the audit
+  entry stay in the owner's table.
+
+Deleting a booking queues a notice to the phone number and email address on it,
+saying it was removed and giving both phone numbers to call if that was a
+mistake. The notice is not sent blindly: `server/src/lib/contact.ts` checks
+whether the number looks like a real Indian mobile and the address like a real
+mailbox, and a fake contact gets no message at all. The console pre-ticks the
+checkbox to match, and the owner can tick or untick it before removing, so a
+spam run is never answered while a real customer who mistyped nothing is still
+told.
+
+`GET /api/admin/customers` groups the whole quote table by phone number (last
+ten digits, so `+91 98765 43210` and `98765 43210` are one customer) and lists
+each number's bookings, billed total, advances received and removed count. It
+is the **Customers** tab in the console.
+
+## Customer messages
+
+Every notice is written to a `notifications` table first and delivered second,
+so a missing provider never loses a message. The console lists each one with its
+channel, recipient and state (`sent`, `failed`, `skipped`), the error if any, and
+a **Send again** button.
+
+- Email goes through Resend (`RESEND_API_KEY`, `MAIL_FROM`).
+- WhatsApp goes through the WhatsApp Cloud API (`WHATSAPP_TOKEN`,
+  `WHATSAPP_PHONE_ID`), which is the official Meta route and needs a business
+  phone number and, for messages sent outside the 24 hour reply window, an
+  approved message template.
+
+With both empty the messages show as `skipped` with `email_not_configured` or
+`whatsapp_not_configured`, which is what the console looks like today.
+
+## Help panel
+
+The floating help panel answers from `web/src/content/assistant.ts`, which only
+restates published facts: the rate card, the restricted goods list, the terms,
+the advance share and the tracking rules. It is keyword matched, not a language
+model, so it never invents a price or a promise. When nothing matches it says so
+and gives both phone numbers. The terms page discloses the same thing to
+customers.
+
+## Tracking and jobs
+
+A customer booking is a quote until the owner confirms it. Confirming it from
+the **Jobs** tab in `/admin/business` creates a shipment with the vehicle, its
+registration, the pickup city and the job date, and moves the quote to `booked`.
+From there the owner moves the job through `booked`, `loading`, `in_transit` and
+`delivered`, or declines it.
+
+Every move appends a row to `shipment_events` with a timestamp. The customer sees
+that trail on `/track`, so the timeline is a record rather than a progress bar
+with nothing behind it. A job that reaches `delivered` or `declined` is closed and
+cannot be moved again, and a booking cannot be confirmed twice.
+
+The pickup city is taken from the pin code only for the Madurai range. For any
+other pin code it stays empty until the owner sets it on confirmation, and the
+customer page hides the field rather than printing a city that was assumed.
 
 ## What the quote flow enforces
 
