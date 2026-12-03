@@ -279,7 +279,13 @@ const MEDIA_COLUMNS: Record<keyof MediaRow, string> = {
   createdAt: 'created_at',
 };
 
-const QUOTE_PAYMENT_COLUMNS: Record<string, string> = {
+/**
+ * Every quote field the API patches after creation. A key missing here is
+ * dropped without an error, so the owner action it belongs to would silently do
+ * nothing: verification and spam removal both go through updateQuotePayment.
+ */
+const QUOTE_PATCH_COLUMNS: Record<string, string> = {
+  status: 'status',
   paymentStatus: 'payment_status',
   advanceAmount: 'advance_amount',
   razorpayOrderId: 'razorpay_order_id',
@@ -287,6 +293,10 @@ const QUOTE_PAYMENT_COLUMNS: Record<string, string> = {
   paidAt: 'paid_at',
   refundId: 'refund_id',
   refundedAt: 'refunded_at',
+  verifiedByOwner: 'verified_by_owner',
+  verifiedAt: 'verified_at',
+  deletedAt: 'deleted_at',
+  deleteReason: 'delete_reason',
 };
 
 function camelPatch<T extends object>(patch: Partial<T>, columns: Record<string, string>): Row {
@@ -421,6 +431,7 @@ export function createSupabaseRepo(): Repo {
         company: quote.company,
         customer_gstin: quote.customerGstin,
         pickup_pincode: quote.pickupPincode,
+        pickup_city: quote.pickupCity || null,
         drop_city: quote.dropCity,
         vehicle_id: quote.vehicleId,
         goods_category: quote.goodsCategory,
@@ -606,9 +617,15 @@ export function createSupabaseRepo(): Repo {
     },
 
     async updateQuotePayment(ref: string, patch: Partial<Quote>): Promise<Quote | null> {
+      // An unmapped field used to be dropped here without an error, so verification
+      // and spam removal wrote nothing. Fail loudly instead of losing the change.
+      const unmapped = Object.keys(patch).filter((key) => !(key in QUOTE_PATCH_COLUMNS));
+      if (unmapped.length > 0) {
+        throw new Error(`updateQuotePayment cannot store: ${unmapped.join(', ')}`);
+      }
       const { data, error } = await client
         .from('quotes')
-        .update(camelPatch(patch, QUOTE_PAYMENT_COLUMNS))
+        .update(camelPatch(patch, QUOTE_PATCH_COLUMNS))
         .eq('ref', ref)
         .select('*')
         .maybeSingle();
