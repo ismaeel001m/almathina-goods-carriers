@@ -1,6 +1,5 @@
 import { Router } from 'express';
 import multer from 'multer';
-import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
 import { env } from '../env.js';
@@ -10,6 +9,7 @@ import { requireOwner } from '../middleware/auth.js';
 import { adminLimiter } from '../middleware/rateLimit.js';
 import { GOODS_CATEGORIES, repo } from '../repo/index.js';
 import { deliver } from '../lib/messaging.js';
+import { putMedia, removeMedia } from '../lib/media.js';
 import { looksRealEmail, looksRealPhone } from '../lib/contact.js';
 import { paymentsEnabled, razorpay } from '../lib/razorpay.js';
 import type {
@@ -782,9 +782,15 @@ adminRouter.post(
       throw new AppError(413, 'too_large', `That file is larger than ${Math.round(rule.max / 1024 / 1024)} MB.`);
     }
     const name = `${id('file')}${rule.ext}`;
-    const dir = path.join(env.dataDir, 'media');
-    fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(path.join(dir, name), file.buffer);
+    try {
+      await putMedia(name, file.buffer, file.mimetype);
+    } catch (caught) {
+      throw new AppError(
+        502,
+        'media_store_failed',
+        caught instanceof Error ? caught.message : 'The file could not be stored.',
+      );
+    }
 
     const media: MediaRow = {
       id: id('med'),
@@ -820,15 +826,21 @@ adminRouter.post(
       throw new AppError(413, 'too_large', `That photo is larger than ${Math.round(rule.max / 1024 / 1024)} MB.`);
     }
 
-    const dir = path.join(env.dataDir, 'media');
-    fs.mkdirSync(dir, { recursive: true });
     const name = `${id('veh-photo')}${rule.ext}`;
-    fs.writeFileSync(path.join(dir, name), file.buffer);
+    try {
+      await putMedia(name, file.buffer, file.mimetype);
+    } catch (caught) {
+      throw new AppError(
+        502,
+        'media_store_failed',
+        caught instanceof Error ? caught.message : 'The photo could not be stored.',
+      );
+    }
 
     const updated = await repo().updateVehicle(vehicle.id, { photoUrl: `/media/${name}` });
     // Uploads from this console live under /media, so the replaced one can go.
     if (vehicle.photoUrl?.startsWith('/media/')) {
-      fs.rmSync(path.join(dir, path.basename(vehicle.photoUrl)), { force: true });
+      await removeMedia(path.basename(vehicle.photoUrl)).catch(() => undefined);
     }
     await repo().audit({
       tableName: 'vehicles',

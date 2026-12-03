@@ -1,9 +1,8 @@
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
-import path from 'node:path';
-import fs from 'node:fs';
 import { env, usesSupabase } from './env.js';
+import { mediaBackend, readMedia } from './lib/media.js';
 import { attachSession } from './middleware/auth.js';
 import { sameOrigin } from './middleware/sameOrigin.js';
 import { errorHandler, notFound } from './middleware/errors.js';
@@ -49,7 +48,13 @@ export function createApp() {
   app.use(attachSession);
 
   app.get('/health', (_req, res) => {
-    res.json({ ok: true, adapter: adapterName, supabase: usesSupabase, time: new Date().toISOString() });
+    res.json({
+      ok: true,
+      adapter: adapterName,
+      supabase: usesSupabase,
+      media: mediaBackend,
+      time: new Date().toISOString(),
+    });
   });
 
   app.get('/api/me', (req, res) => {
@@ -67,17 +72,29 @@ export function createApp() {
   app.use('/api', paymentsRouter);
   app.use('/api', adminRouter);
 
-  const mediaDir = path.join(env.dataDir, 'media');
-  fs.mkdirSync(mediaDir, { recursive: true });
-  app.use(
-    '/media',
-    express.static(mediaDir, {
-      maxAge: '1h',
-      setHeaders(res) {
-        res.setHeader('X-Content-Type-Options', 'nosniff');
-      },
-    }),
-  );
+  // Uploads keep a /media/<name> URL whether the bytes sit in Supabase storage or
+  // on local disk, so the site does not care which backend is configured.
+  app.get('/media/:name', async (req, res, next) => {
+    const name = String(req.params.name);
+    if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(name)) {
+      next();
+      return;
+    }
+    try {
+      const file = await readMedia(name);
+      if (!file) {
+        res.status(404).json({ error: { code: 'not_found', message: 'No such file.' } });
+        return;
+      }
+      res.set('Content-Type', file.contentType);
+      res.set('X-Content-Type-Options', 'nosniff');
+      // Names carry a random id and are never reused, so the bytes never change.
+      res.set('Cache-Control', 'public, max-age=31536000, immutable');
+      res.send(file.body);
+    } catch (error) {
+      next(error);
+    }
+  });
 
   app.use(notFound);
   app.use(errorHandler);

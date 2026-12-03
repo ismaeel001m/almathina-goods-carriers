@@ -148,11 +148,11 @@ Authentication → Users; nothing else has to change.
 2. Set `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` and `CORS_ORIGIN` (the Vercel
    domain) in the dashboard. `NODE_ENV=production` is in the blueprint, which turns
    off the local `DEV_OWNER` session.
-3. Uploads from the console are written to `server/.data/media` and served as
-   `/media/<file>`, which a Render instance does not keep between deploys. The
-   `business-media` bucket and its policies exist for moving uploads to Supabase
-   storage; until the upload route is changed to use it, give the service a
-   persistent disk or expect photos to disappear on redeploy.
+3. Console uploads go to the `business-media` bucket, so they survive a redeploy.
+   Without Supabase they are written to `server/.data/media`. Either way the URL
+   stays `/media/<file>` and this API serves it with the service key, so the bucket
+   stays private and no public object URLs are handed out. `/health` reports which
+   backend is in use.
 
 ## API
 
