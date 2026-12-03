@@ -1,3 +1,4 @@
+import { ADVANCE_POLICY } from './advance';
 import type { Bilingual } from './restrictedGoods';
 
 /**
@@ -131,10 +132,7 @@ export const ASSISTANT_TOPICS: AssistantTopic[] = [
       'கட்டணம் செலுத்த',
       'கேஷ்',
     ],
-    answer: {
-      ta: 'மொத்தத் தொகையில் இருபது சதவீதம் முன்பணம், மீதி பொருள் சேரும் இடத்தில். இணையக் கட்டணம் இயக்கப்பட்டிருந்தால் அந்த முன்பணத்தை இங்கேயே செலுத்தலாம், இல்லையெனில் போனில் செலுத்தலாம். முன்பணம் செலுத்தியதும் முன்பதிவில் பதிவாகும்.',
-      en: 'Twenty percent of the total in advance, the balance on delivery. Where online payment is switched on you can pay that advance here; otherwise it is paid by phone. Either way it is recorded against the booking.',
-    },
+    answer: ADVANCE_POLICY,
     link: { to: '/refunds', label: { ta: 'திரும்பப் பெறுதல்', en: 'Refunds' } },
   },
   {

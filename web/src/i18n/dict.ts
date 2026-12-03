@@ -1,3 +1,5 @@
+import { ADVANCE_POLICY } from '../content/advance';
+
 export type Lang = 'ta' | 'en';
 
 type Entry = { ta: string; en: string };
@@ -136,10 +138,8 @@ export const dict = {
     en: 'Yes for shifting work. Paper, bubble wrap, cartons and mattress covers are charged on the invoice, not hidden in the freight.',
   },
   'home.faq.5.q': { ta: 'முன்பணம் தேவையா?', en: 'Is an advance needed?' },
-  'home.faq.5.a': {
-    ta: 'நீண்ட தூர முழு வாகனத்திற்கு எரிபொருள் செலவுக்கு முன்பணம். நகருக்குள் வேலைக்கு தேவையில்லை.',
-    en: 'For a long distance full truck we ask for fuel cost up front. Local jobs do not need an advance.',
-  },
+  // Same text the help desk answers with, so the two can never disagree.
+  'home.faq.5.a': ADVANCE_POLICY,
   'home.faq.6.q': { ta: 'என்ன பொருட்களை கொண்டு செல்ல மாட்டீர்கள்?', en: 'What will you not carry?' },
   'home.faq.6.a': {
     ta: 'போதைப்பொருள், வெடிபொருள், துப்பாக்கி, மொத்த பெட்ரோல், வனவிலங்கு, கள்ளச்சரக்கு, கால்நடை. முழு பட்டியல் தனி பக்கத்தில்.',
