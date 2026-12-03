@@ -42,3 +42,50 @@ export const env = {
 };
 
 export const usesSupabase = env.supabaseUrl.length > 0 && env.supabaseServiceKey.length > 0;
+
+/**
+ * The role a Supabase key carries, or an empty string when it cannot be told.
+ * The legacy keys are JWTs whose payload says `role: "service_role"` or
+ * `"anon"`; the newer ones say it in the prefix.
+ */
+function keyRole(key: string): 'service_role' | 'anon' | 'publishable' | 'secret' | '' {
+  if (key.startsWith('sb_secret_')) return 'secret';
+  if (key.startsWith('sb_publishable_')) return 'publishable';
+  const parts = key.split('.');
+  if (parts.length !== 3) return '';
+  try {
+    const payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8')) as {
+      role?: unknown;
+    };
+    return payload.role === 'service_role' || payload.role === 'anon' ? payload.role : '';
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * Why the API cannot use Supabase, or an empty string when it can. Checked at
+ * startup because the fall back is silent: without both values the repo and the
+ * media store quietly run on the local disk, which Render wipes on every deploy.
+ */
+export function supabaseProblem(): string {
+  if (!env.supabaseUrl && !env.supabaseServiceKey) {
+    return 'SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are both empty';
+  }
+  if (!env.supabaseUrl) return 'SUPABASE_URL is empty';
+  if (!env.supabaseServiceKey) return 'SUPABASE_SERVICE_ROLE_KEY is empty';
+  if (!/^https?:\/\//i.test(env.supabaseUrl)) return 'SUPABASE_URL is not an http(s) URL';
+  const role = keyRole(env.supabaseServiceKey);
+  if (role === 'anon' || role === 'publishable') {
+    return 'SUPABASE_SERVICE_ROLE_KEY holds the anon/public key, not the service role key';
+  }
+  return '';
+}
+
+/**
+ * False when the service key is not in any shape Supabase issues, so it may well
+ * be a typo. A format this build does not recognise is not fatal, but a key that
+ * cannot work fails on the first query, so production warns about it.
+ */
+export const supabaseKeyShapeKnown =
+  env.supabaseServiceKey.length > 0 && keyRole(env.supabaseServiceKey) !== '';

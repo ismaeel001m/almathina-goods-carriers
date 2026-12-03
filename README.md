@@ -64,7 +64,14 @@ Every file can be pasted a second time: tables and indexes are guarded with
 that stopped halfway can simply be run again.
 
 Set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in `server/.env` (production:
-Render environment variables). The API switches adapter automatically.
+Render environment variables). The API switches adapter automatically, and says so
+on boot.
+
+With `NODE_ENV=production` the API refuses to start unless both values are present
+and the key is the service role one, rather than the anon key. It cannot store on
+disk there: Render wipes the directory on every deploy, so a fall back would serve
+an empty site and lose every booking. Locally, where the file store is fine, a
+missing pair only prints which variable is absent.
 
 ## Owner sign in
 
