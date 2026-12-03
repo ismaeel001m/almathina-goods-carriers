@@ -83,15 +83,20 @@ only when `NODE_ENV` is not `production`.
 1. Authentication → Providers: keep **Email** enabled, and set the **Magic Link**
    template to show `{{ .Token }}`. Supabase sends the same email for codes and
    links; this is what makes the six digit code appear.
-2. Authentication → URL Configuration: add the deployed site as the Site URL and
+2. Google sign in: in Google Cloud create an OAuth client of type Web application,
+   add `https://<project>.supabase.co/auth/v1/callback` as an authorised redirect
+   URI, then paste its client id and secret into Authentication → Providers →
+   Google and enable it. Until this is done the Google button reports that the
+   provider is not enabled and the email code still works.
+3. Authentication → URL Configuration: add the deployed site as the Site URL and
    `http://127.0.0.1:5173` plus `http://localhost:5173` as redirect URLs, so local
-   testing works too.
-3. Authentication → Users → Add user: `almathinatransportation@gmail.com`.
+   testing works too. Google returns to `/admin/business` on that origin.
+4. Authentication → Users → Add user: `almathinatransportation@gmail.com`.
    Confirm the address. Sign in only creates sessions, it does not create users
    (`shouldCreateUser: false`), so an unknown address cannot get a code.
-4. Run the three migrations, then the profile insert at the end of
+5. Run the three migrations, then the profile insert at the end of
    `0003_seed.sql` with `role = 'owner'`.
-5. Vercel environment variables (all public, baked in at build time, redeploy after
+6. Vercel environment variables (all public, baked in at build time, redeploy after
    changing):
 
    | Variable | Value |
@@ -101,7 +106,7 @@ only when `NODE_ENV` is not `production`.
    | `VITE_OWNER_EMAIL` | `almathinatransportation@gmail.com` |
    | `VITE_API_URL` | the Render API origin, if the API is not proxied from the same site |
 
-6. Render environment variables:
+7. Render environment variables:
 
    | Variable | Value |
    |---|---|

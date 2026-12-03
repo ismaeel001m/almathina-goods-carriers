@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  ASSISTANT_ESCALATE,
   ASSISTANT_FALLBACK,
   ASSISTANT_TOPICS,
   matchTopic,
+  suggestTopics,
   type AssistantTopic,
 } from '../content/assistant';
 import { useI18n } from '../i18n';
@@ -13,6 +15,11 @@ interface Turn {
   from: 'you' | 'desk';
   text: string;
   topic?: AssistantTopic;
+  /** A question nothing matched, so it carries nearby topics and an offer of a person. */
+  miss?: boolean;
+  related?: AssistantTopic[];
+  /** This turn already includes the phone numbers. */
+  escalated?: boolean;
 }
 
 export function Assistant() {
@@ -21,6 +28,7 @@ export function Assistant() {
   const [question, setQuestion] = useState('');
   const [turns, setTurns] = useState<Turn[]>([]);
   const nextId = useRef(1);
+  const misses = useRef(0);
   const endRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
@@ -37,17 +45,39 @@ export function Assistant() {
     const trimmed = text.trim();
     if (!trimmed) return;
     const topic = matchTopic(trimmed);
+
+    const answer: Turn = topic
+      ? {
+          id: nextId.current++,
+          from: 'desk',
+          text: pick(topic.answer.ta, topic.answer.en),
+          topic,
+        }
+      : {
+          id: nextId.current++,
+          from: 'desk',
+          text: pick(ASSISTANT_FALLBACK.ta, ASSISTANT_FALLBACK.en),
+          miss: true,
+          related: suggestTopics(trimmed, 3),
+          escalated: misses.current >= 1,
+        };
+
+    misses.current = topic ? 0 : misses.current + 1;
+
+    setTurns((current) => [...current, { id: nextId.current++, from: 'you', text: trimmed }, answer]);
+    setQuestion('');
+  };
+
+  const askPerson = () => {
     setTurns((current) => [
       ...current,
-      { id: nextId.current++, from: 'you', text: trimmed },
       {
         id: nextId.current++,
         from: 'desk',
-        text: topic ? pick(topic.answer.ta, topic.answer.en) : pick(ASSISTANT_FALLBACK.ta, ASSISTANT_FALLBACK.en),
-        topic: topic ?? undefined,
+        text: pick(ASSISTANT_ESCALATE.ta, ASSISTANT_ESCALATE.en),
+        escalated: true,
       },
     ]);
-    setQuestion('');
   };
 
   const suggestions = ASSISTANT_TOPICS.slice(0, 4);
@@ -105,7 +135,35 @@ export function Assistant() {
                         : 'mr-auto max-w-[92%] text-bone/85'
                     }
                   >
-                    <p>{turn.text}</p>
+                    <p className="whitespace-pre-line">{turn.text}</p>
+                    {turn.miss ? (
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {(turn.related?.length ? turn.related : suggestions).map((related) => (
+                          <button
+                            key={related.id}
+                            type="button"
+                            onClick={() => ask(pick(related.label.ta, related.label.en))}
+                            className="rounded-btn border border-bone/12 px-2 py-1 text-left text-[12px] text-bone/85 transition hover:border-gold/40"
+                          >
+                            {pick(related.label.ta, related.label.en)}
+                          </button>
+                        ))}
+                      </div>
+                    ) : null}
+                    {turn.miss && !turn.escalated ? (
+                      <button
+                        type="button"
+                        onClick={askPerson}
+                        className="mt-2 text-[12px] text-gold-soft underline underline-offset-2"
+                      >
+                        {t('assistant.askPerson')}
+                      </button>
+                    ) : null}
+                    {turn.escalated ? (
+                      <p className="mt-2 text-[12px] text-slate">
+                        {pick(ASSISTANT_ESCALATE.ta, ASSISTANT_ESCALATE.en)}
+                      </p>
+                    ) : null}
                     {turn.topic?.link ? (
                       <Link
                         to={turn.topic.link.to}

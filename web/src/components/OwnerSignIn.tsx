@@ -1,11 +1,35 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { KeyRound, Lock, Mail } from 'lucide-react';
 import { useI18n } from '../i18n';
-import { OWNER_EMAIL, supabase, supabaseConfigured } from '../lib/supabase';
+import { OWNER_EMAIL, signInWithGoogle, supabase, supabaseConfigured } from '../lib/supabase';
 import { Field, btnGhost, btnPrimary } from './ui';
 
 type Step = 'email' | 'code';
+
+/** Google's four colour G, drawn inline so no image request is needed. */
+function GoogleMark() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+      <path
+        fill="#EA4335"
+        d="M24 9.5c3.5 0 6.6 1.2 9 3.6l6.7-6.7C35.7 2.5 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.8 6.1C12.3 13.3 17.6 9.5 24 9.5z"
+      />
+      <path
+        fill="#4285F4"
+        d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.5 3-2.2 5.5-4.7 7.2l7.5 5.8c4.4-4.1 7-10.1 7-17.5z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M10.4 28.7c-.5-1.5-.8-3-.8-4.7s.3-3.2.8-4.7l-7.8-6.1C.9 16.5 0 20.1 0 24s.9 7.5 2.6 10.8l7.8-6.1z"
+      />
+      <path
+        fill="#34A853"
+        d="M24 48c6.3 0 11.6-2.1 15.5-5.8l-7.5-5.8c-2.1 1.4-4.8 2.3-8 2.3-6.4 0-11.7-3.8-13.6-9.1l-7.8 6.1C6.5 42.6 14.6 48 24 48z"
+      />
+    </svg>
+  );
+}
 
 export function OwnerSignIn({ onSignedIn, adapter }: { onSignedIn: () => void; adapter: string }) {
   const { t } = useI18n();
@@ -16,12 +40,76 @@ export function OwnerSignIn({ onSignedIn, adapter }: { onSignedIn: () => void; a
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [cooldown, setCooldown] = useState(0);
+  const [googleBusy, setGoogleBusy] = useState(false);
+
+  const signedIn = useRef(false);
+  const onSignedInRef = useRef(onSignedIn);
+  onSignedInRef.current = onSignedIn;
+  const tRef = useRef(t);
+  tRef.current = t;
 
   useEffect(() => {
     if (cooldown <= 0) return;
     const timer = window.setInterval(() => setCooldown((value) => value - 1), 1000);
     return () => window.clearInterval(timer);
   }, [cooldown]);
+
+  // A Google sign in returns to this page with a session in the URL. Accept the
+  // owner address once; sign any other address straight back out. Supabase calls
+  // are deferred out of the auth callback so its lock is not held here.
+  useEffect(() => {
+    if (!supabaseConfigured) return;
+    let cancelled = false;
+
+    const accept = (email: string | undefined) => {
+      if (cancelled || signedIn.current) return;
+      const address = (email ?? '').trim().toLowerCase();
+      if (!address) return;
+      if (address === OWNER_EMAIL) {
+        signedIn.current = true;
+        onSignedInRef.current();
+        return;
+      }
+      void supabase().auth.signOut();
+      setError(tRef.current('admin.signInWrongEmail'));
+    };
+
+    const check = (email: string | undefined) => {
+      window.setTimeout(() => accept(email), 0);
+    };
+
+    void supabase()
+      .auth.getSession()
+      .then(({ data }) => check(data.session?.user.email));
+
+    const { data } = supabase().auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_IN' || event === 'INITIAL_SESSION') check(session?.user.email);
+    });
+
+    return () => {
+      cancelled = true;
+      data.subscription.unsubscribe();
+    };
+  }, []);
+
+  const google = async () => {
+    setError(null);
+    setNotice(null);
+    setGoogleBusy(true);
+    try {
+      const message = await signInWithGoogle(`${window.location.origin}/admin/business`);
+      if (message) {
+        const notEnabled = /provider|not enabled|unsupported/i.test(message);
+        setError(notEnabled ? t('admin.signInGoogleNotReady') : explain(message));
+        setGoogleBusy(false);
+        return;
+      }
+      // The browser is leaving for Google; the button stays busy until it returns.
+    } catch {
+      setError(t('common.error'));
+      setGoogleBusy(false);
+    }
+  };
 
   const explain = (message: string): string => {
     const lower = message.toLowerCase();
@@ -101,6 +189,7 @@ export function OwnerSignIn({ onSignedIn, adapter }: { onSignedIn: () => void; a
               <span className="font-mono text-[11.5px] text-gold-soft">1</span> Create a Supabase project, then in
               Authentication → Providers keep <span className="font-mono">Email</span> on and use the{' '}
               <span className="font-mono">Magic Link</span> template. The email carries a six digit code.
+              Turn on <span className="font-mono">Google</span> here too if you want the Google button.
             </li>
             <li>
               <span className="font-mono text-[11.5px] text-gold-soft">2</span> Authentication → Users → Add user,{' '}
@@ -145,6 +234,23 @@ export function OwnerSignIn({ onSignedIn, adapter }: { onSignedIn: () => void; a
         <h1 className="mt-4 text-[20px] text-bone">{t('admin.signInTitle')}</h1>
         <p className="mt-2 text-[13px] leading-relaxed text-slate">{t('admin.signInNote')}</p>
 
+        <button
+          type="button"
+          disabled={googleBusy}
+          onClick={() => void google()}
+          className={`${btnPrimary} mt-6 w-full justify-center`}
+        >
+          <GoogleMark />
+          {googleBusy ? t('admin.signInGoogleOpening') : t('admin.signInGoogle')}
+        </button>
+        <p className="mt-2 text-[11.5px] leading-relaxed text-slate">{t('admin.signInGoogleNote')}</p>
+
+        <div className="mt-5 flex items-center gap-3">
+          <span className="h-px flex-1 bg-bone/12" />
+          <span className="text-[10.5px] uppercase tracking-[0.14em] text-slate">{t('admin.signInOr')}</span>
+          <span className="h-px flex-1 bg-bone/12" />
+        </div>
+
         {step === 'email' ? (
           <div className="mt-6">
             <div className="rounded-btn border border-bone/15 bg-ink px-4 py-3">
@@ -153,7 +259,7 @@ export function OwnerSignIn({ onSignedIn, adapter }: { onSignedIn: () => void; a
                 {OWNER_EMAIL}
               </p>
             </div>
-            <button type="button" disabled={busy} onClick={() => void sendCode()} className={`${btnPrimary} mt-4 w-full justify-center`}>
+            <button type="button" disabled={busy} onClick={() => void sendCode()} className={`${btnGhost} mt-4 w-full justify-center`}>
               <Mail size={15} strokeWidth={1.7} aria-hidden="true" />
               {busy ? t('admin.signInSending') : t('admin.signInSend')}
             </button>

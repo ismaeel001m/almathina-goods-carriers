@@ -27,7 +27,7 @@ export function supabase(): SupabaseClient {
       auth: {
         persistSession: true,
         autoRefreshToken: true,
-        detectSessionInUrl: false,
+        detectSessionInUrl: true,
         storageKey: 'almathina-owner',
       },
     });
@@ -40,6 +40,20 @@ export async function accessToken(): Promise<string | null> {
   if (!supabaseConfigured) return null;
   const { data } = await supabase().auth.getSession();
   return data.session?.access_token ?? null;
+}
+
+/**
+ * Starts the Google sign in. The browser leaves for Google and comes back to
+ * `redirectTo` with a session; `detectSessionInUrl` exchanges it. Returns an
+ * error message, or null when the browser was redirected.
+ */
+export async function signInWithGoogle(redirectTo: string): Promise<string | null> {
+  if (!supabaseConfigured) return 'Supabase is not configured for this build.';
+  const { error } = await supabase().auth.signInWithOAuth({
+    provider: 'google',
+    options: { redirectTo, queryParams: { prompt: 'select_account' } },
+  });
+  return error ? error.message : null;
 }
 
 export async function signOutOwner(): Promise<void> {
