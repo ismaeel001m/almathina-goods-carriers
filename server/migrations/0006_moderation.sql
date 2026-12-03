@@ -30,8 +30,10 @@ create index if not exists notifications_created_idx on public.notifications (cr
 
 alter table public.notifications enable row level security;
 
+drop policy if exists "owner reads notifications" on public.notifications;
 create policy "owner reads notifications" on public.notifications
   for select to authenticated using (public.is_owner());
 
+drop policy if exists "owner writes notifications" on public.notifications;
 create policy "owner writes notifications" on public.notifications
   for insert to authenticated with check (public.is_owner());

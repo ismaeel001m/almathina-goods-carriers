@@ -56,8 +56,12 @@ Run in order in the Supabase SQL editor, or with the Supabase CLI:
 7. `server/migrations/0007_owner.sql` gives the owner address its `owner` role, matched by email
 
 Create the owner account in Supabase Auth first (Authentication, Users, Add user,
-confirm the address), then run `0007`. It prints how many owner rows exist, so a `0`
-means the auth user is missing rather than silently granting nothing.
+confirm the address), then run `0007`. It raises an error and stops if the auth user
+is missing, rather than inserting nothing and leaving the console locked.
+
+Every file can be pasted a second time: tables and indexes are guarded with
+`if not exists`, and each policy is dropped by name before it is recreated. A file
+that stopped halfway can simply be run again.
 
 Set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in `server/.env` (production:
 Render environment variables). The API switches adapter automatically.
@@ -144,9 +148,11 @@ Authentication → Users; nothing else has to change.
 2. Set `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` and `CORS_ORIGIN` (the Vercel
    domain) in the dashboard. `NODE_ENV=production` is in the blueprint, which turns
    off the local `DEV_OWNER` session.
-3. Uploaded photographs go to the Supabase `business-media` bucket, so the API needs
-   no persistent disk once Supabase is configured. Without Supabase they land in
-   `server/.data/media`, which a Render instance does not keep between deploys.
+3. Uploads from the console are written to `server/.data/media` and served as
+   `/media/<file>`, which a Render instance does not keep between deploys. The
+   `business-media` bucket and its policies exist for moving uploads to Supabase
+   storage; until the upload route is changed to use it, give the service a
+   persistent disk or expect photos to disappear on redeploy.
 
 ## API
 

@@ -27,9 +27,11 @@ create table if not exists public.payment_events (
 
 alter table public.payment_events enable row level security;
 
+drop policy if exists "owner reads payment events" on public.payment_events;
 create policy "owner reads payment events" on public.payment_events
   for select to authenticated using (public.is_owner());
 
 -- The API writes them with the service role, which bypasses RLS.
+drop policy if exists "owner writes payment events" on public.payment_events;
 create policy "owner writes payment events" on public.payment_events
   for insert to authenticated with check (public.is_owner());

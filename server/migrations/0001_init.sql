@@ -4,7 +4,7 @@
 create extension if not exists "pgcrypto";
 
 -- Sign in accounts. One row per Supabase Auth user.
-create table public.profiles (
+create table if not exists public.profiles (
   id uuid primary key references auth.users (id) on delete cascade,
   email text not null unique,
   full_name text,
@@ -13,7 +13,7 @@ create table public.profiles (
 );
 
 -- The single row the public site reads. Everything the owner edits lives here.
-create table public.business_profile (
+create table if not exists public.business_profile (
   id text primary key default 'primary',
   tamil_name text not null,
   english_name text not null,
@@ -43,7 +43,7 @@ create table public.business_profile (
   updated_at timestamptz not null default now()
 );
 
-create table public.rate_cards (
+create table if not exists public.rate_cards (
   id text primary key,
   rate_class text not null unique,
   min_charge integer not null check (min_charge >= 0),
@@ -53,7 +53,7 @@ create table public.rate_cards (
   active boolean not null default true
 );
 
-create table public.vehicles (
+create table if not exists public.vehicles (
   id text primary key,
   "class" text not null,
   model text not null default '',
@@ -77,7 +77,7 @@ create table public.vehicles (
   created_at timestamptz not null default now()
 );
 
-create table public.services (
+create table if not exists public.services (
   id text primary key,
   slug text not null unique,
   sort integer not null default 0,
@@ -88,7 +88,7 @@ create table public.services (
   body_en text
 );
 
-create table public.media (
+create table if not exists public.media (
   id text primary key,
   url text not null,
   kind text not null check (kind in ('photo', 'video', 'document', 'embed')),
@@ -102,7 +102,7 @@ create table public.media (
   deleted_at timestamptz
 );
 
-create table public.quotes (
+create table if not exists public.quotes (
   id text primary key,
   ref text not null unique,
   created_at timestamptz not null default now(),
@@ -136,7 +136,7 @@ create table public.quotes (
   declaration_ip_hash text not null
 );
 
-create table public.shipments (
+create table if not exists public.shipments (
   id text primary key,
   ref text not null unique,
   vehicle_id text references public.vehicles (id),
@@ -155,7 +155,7 @@ create table public.shipments (
   created_at timestamptz not null default now()
 );
 
-create table public.goods_incidents (
+create table if not exists public.goods_incidents (
   id text primary key,
   ref text,
   kind text not null,
@@ -165,7 +165,7 @@ create table public.goods_incidents (
   created_at timestamptz not null default now()
 );
 
-create table public.content_audit (
+create table if not exists public.content_audit (
   id bigserial primary key,
   table_name text not null,
   row_id text not null,
@@ -176,9 +176,9 @@ create table public.content_audit (
   changed_at timestamptz not null default now()
 );
 
-create index quotes_created_at_idx on public.quotes (created_at desc);
-create index quotes_vehicle_idx on public.quotes (vehicle_id);
-create index shipments_scheduled_idx on public.shipments (scheduled_for);
-create index shipments_vehicle_idx on public.shipments (vehicle_id);
-create index vehicles_published_idx on public.vehicles (published, active, sort);
-create index audit_changed_at_idx on public.content_audit (changed_at desc);
+create index if not exists quotes_created_at_idx on public.quotes (created_at desc);
+create index if not exists quotes_vehicle_idx on public.quotes (vehicle_id);
+create index if not exists shipments_scheduled_idx on public.shipments (scheduled_for);
+create index if not exists shipments_vehicle_idx on public.shipments (vehicle_id);
+create index if not exists vehicles_published_idx on public.vehicles (published, active, sort);
+create index if not exists audit_changed_at_idx on public.content_audit (changed_at desc);

@@ -26,9 +26,11 @@ create index if not exists shipment_events_ref_idx
 
 alter table public.shipment_events enable row level security;
 
+drop policy if exists "owner reads shipment events" on public.shipment_events;
 create policy "owner reads shipment events" on public.shipment_events
   for select to authenticated using (public.is_owner());
 
+drop policy if exists "owner writes shipment events" on public.shipment_events;
 create policy "owner writes shipment events" on public.shipment_events
   for insert to authenticated with check (public.is_owner());
 
