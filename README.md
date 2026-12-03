@@ -53,9 +53,11 @@ Run in order in the Supabase SQL editor, or with the Supabase CLI:
 4. `server/migrations/0004_jobs.sql` shipment status history, declined status, quote pickup city
 5. `server/migrations/0005_payments.sql` payment status, orders, refunds, webhook log
 6. `server/migrations/0006_moderation.sql` owner verification, spam removal, notification outbox
+7. `server/migrations/0007_owner.sql` gives the owner address its `owner` role, matched by email
 
-Then create the owner account in Supabase Auth and insert its `profiles` row with
-`role = 'owner'`, as the comment at the end of `0003_seed.sql` describes.
+Create the owner account in Supabase Auth first (Authentication, Users, Add user,
+confirm the address), then run `0007`. It prints how many owner rows exist, so a `0`
+means the auth user is missing rather than silently granting nothing.
 
 Set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in `server/.env` (production:
 Render environment variables). The API switches adapter automatically.
@@ -94,8 +96,8 @@ only when `NODE_ENV` is not `production`.
 4. Authentication → Users → Add user: `almathinatransportation@gmail.com`.
    Confirm the address. Sign in only creates sessions, it does not create users
    (`shouldCreateUser: false`), so an unknown address cannot get a code.
-5. Run the three migrations, then the profile insert at the end of
-   `0003_seed.sql` with `role = 'owner'`.
+5. Run the migrations in order, then `0007_owner.sql` so the owner address carries
+   `role = 'owner'`.
 6. Vercel environment variables (all public, baked in at build time, redeploy after
    changing):
 
@@ -119,6 +121,32 @@ only when `NODE_ENV` is not `production`.
 The service role key never goes in a `VITE_` variable, in `web/`, or in this
 repository. To revoke access, delete the user's sessions in Supabase
 Authentication → Users; nothing else has to change.
+
+## Deploying
+
+### Frontend on Vercel
+
+1. Import the repository and keep the project root at the repository root.
+   `vercel.json` installs the workspace, builds the `web` package and publishes
+   `web/dist`, rewriting every route to `index.html` so `/quote` and
+   `/admin/business` still work after a refresh.
+2. Add the public variables from the sign in section: `VITE_SUPABASE_URL`,
+   `VITE_SUPABASE_ANON_KEY`, `VITE_OWNER_EMAIL`, and `VITE_API_URL` pointing at the
+   Render service. Vite bakes these in at build time, so redeploy after a change.
+3. In Supabase, Authentication, URL Configuration, add the Vercel domain as the Site
+   URL and as a redirect URL. An emailed code returns to an origin Supabase does not
+   list, and the browser refuses the session.
+
+### API on Render
+
+1. Create a Blueprint from the repository. `render.yaml` builds the `server`
+   workspace, starts `node server/dist/index.js`, and health checks `/health`.
+2. Set `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` and `CORS_ORIGIN` (the Vercel
+   domain) in the dashboard. `NODE_ENV=production` is in the blueprint, which turns
+   off the local `DEV_OWNER` session.
+3. Uploaded photographs go to the Supabase `business-media` bucket, so the API needs
+   no persistent disk once Supabase is configured. Without Supabase they land in
+   `server/.data/media`, which a Render instance does not keep between deploys.
 
 ## API
 
