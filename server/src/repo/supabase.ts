@@ -1,5 +1,6 @@
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { createClient, type PostgrestError, type SupabaseClient } from '@supabase/supabase-js';
 import { env } from '../env.js';
+import { AppError } from '../middleware/errors.js';
 import type {
   BusinessPayload,
   BusinessProfile,
@@ -299,6 +300,38 @@ const QUOTE_PATCH_COLUMNS: Record<string, string> = {
   deleteReason: 'delete_reason',
 };
 
+/**
+ * A write Postgres refused on a constraint the owner can fix. Supabase reports a
+ * unique collision as 23505 and a missing foreign key row as 23503; on their own
+ * they reach the generic handler as a 500, which tells the owner to call instead of
+ * what to change.
+ */
+function constraintFailure(error: PostgrestError, subject: 'vehicle' | 'quote'): Error {
+  const said = `${error.message} ${error.details ?? ''}`;
+  if (error.code === '23505' && /plate/i.test(said)) {
+    return new AppError(
+      400,
+      'duplicate_plate',
+      'That registration is already on the fleet. Every vehicle needs its own plate.',
+    );
+  }
+  if (error.code === '23503' && /rate_class|rate_cards/i.test(said)) {
+    return new AppError(
+      400,
+      'unknown_rate_class',
+      'That rate class has no rate card. Pick one from the rates on the pricing tab.',
+    );
+  }
+  if (error.code === '23505' && /ref/i.test(said)) {
+    return new AppError(
+      400,
+      'ref_collision',
+      'That booking number was just used. Please send the form once more.',
+    );
+  }
+  return new Error(`${subject}: ${error.message}`);
+}
+
 function camelPatch<T extends object>(patch: Partial<T>, columns: Record<string, string>): Row {
   const out: Row = {};
   for (const [key, value] of Object.entries(patch)) {
@@ -385,7 +418,7 @@ export function createSupabaseRepo(): Repo {
 
     async createVehicle(vehicle: Vehicle): Promise<Vehicle> {
       const { error } = await client.from('vehicles').insert(vehicleColumns(vehicle));
-      if (error) throw new Error(error.message);
+      if (error) throw constraintFailure(error, 'vehicle');
       return vehicle;
     },
 
@@ -417,7 +450,7 @@ export function createSupabaseRepo(): Repo {
         .eq('id', vehicleId)
         .select('*')
         .maybeSingle();
-      if (error) throw new Error(error.message);
+      if (error) throw constraintFailure(error, 'vehicle');
       return data ? toVehicle(data as Row) : null;
     },
 
@@ -460,7 +493,7 @@ export function createSupabaseRepo(): Repo {
         declaration_version: quote.declarationVersion,
         declaration_ip_hash: quote.declarationIpHash,
       });
-      if (error) throw new Error(error.message);
+      if (error) throw constraintFailure(error, 'quote');
       return quote;
     },
 

@@ -565,7 +565,12 @@ adminRouter.post(
     const data = parsed.data;
     const plates = (await repo().allVehicles()).map((v) => v.plate.replace(/\s+/g, '').toUpperCase());
     if (plates.includes(data.plate.replace(/\s+/g, '').toUpperCase())) {
-      throw new AppError(409, 'duplicate_plate', 'That registration is already on the fleet.');
+      // Same wording and status as the database reports when two saves race.
+      throw new AppError(
+        400,
+        'duplicate_plate',
+        'That registration is already on the fleet. Every vehicle needs its own plate.',
+      );
     }
     const vehicle: Vehicle = {
       id: id('veh'),
