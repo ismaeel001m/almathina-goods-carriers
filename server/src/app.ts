@@ -1,7 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
-import { env, usesSupabase } from './env.js';
+import { env, ownerCodeLogin, usesSupabase } from './env.js';
 import { documentBackend, isPublicMediaType, mediaBackend, readMedia } from './lib/media.js';
 import { attachSession } from './middleware/auth.js';
 import { sameOrigin } from './middleware/sameOrigin.js';
@@ -11,6 +11,7 @@ import { quoteRouter } from './routes/quotes.js';
 import { adminRouter } from './routes/admin.js';
 import { paymentsRouter, razorpayWebhook } from './routes/payments.js';
 import { reviewsRouter } from './routes/reviews.js';
+import { authRouter } from './routes/auth.js';
 import { adapterName } from './repo/index.js';
 
 export function createApp() {
@@ -66,9 +67,11 @@ export function createApp() {
       role: req.session?.role ?? null,
       email: req.session?.email ?? null,
       adapter: adapterName,
+      ownerCodeLogin,
     });
   });
 
+  app.use('/api', authRouter);
   app.use('/api', publicRouter);
   app.use('/api', quoteRouter);
   app.use('/api', paymentsRouter);

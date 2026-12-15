@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { useI18n } from '../i18n';
 import { formatPhone, phoneHref } from '../lib/useBusiness';
 import type { BusinessProfile } from '../lib/types';
+import { useBusinessData } from '../lib/business';
 import { SERVICES } from '../content/services';
 
 const legal = [
@@ -15,7 +16,15 @@ const legal = [
 
 export function Footer({ profile }: { profile: BusinessProfile }) {
   const { t, pick } = useI18n();
+  const { data } = useBusinessData();
   const year = new Date().getFullYear();
+  const services = data.services.length
+    ? data.services.map((row) => ({
+        slug: row.slug,
+        titleTa: row.titleTa ?? SERVICES.find((item) => item.slug === row.slug)?.titleTa ?? '',
+        titleEn: row.titleEn ?? SERVICES.find((item) => item.slug === row.slug)?.titleEn ?? '',
+      }))
+    : SERVICES;
 
   return (
     <footer className="border-t border-stone bg-ink-2">
@@ -45,7 +54,7 @@ export function Footer({ profile }: { profile: BusinessProfile }) {
         <div className="md:col-span-3">
           <p className="mb-3 font-mono text-[11px] uppercase tracking-[0.18em] text-gold">{t('footer.services')}</p>
           <ul className="space-y-2 text-[13.5px] text-bone/80">
-            {SERVICES.slice(0, 6).map((service) => (
+            {services.slice(0, 6).map((service) => (
               <li key={service.slug}>
                 <Link to={`/services/${service.slug}`} className="hover:text-gold-soft">
                   {pick(service.titleTa, service.titleEn)}

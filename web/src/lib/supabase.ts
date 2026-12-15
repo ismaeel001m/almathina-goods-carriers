@@ -35,11 +35,39 @@ export function supabase(): SupabaseClient {
   return client;
 }
 
+const OWNER_TOKEN_KEY = 'almathina-owner-token';
+
+export function ownerCodeToken(): string | null {
+  try {
+    return window.localStorage.getItem(OWNER_TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setOwnerCodeToken(token: string): void {
+  try {
+    window.localStorage.setItem(OWNER_TOKEN_KEY, token);
+  } catch {
+    // Storage can be blocked in private mode. The session then lasts one page.
+  }
+}
+
+export function clearOwnerCodeToken(): void {
+  try {
+    window.localStorage.removeItem(OWNER_TOKEN_KEY);
+  } catch {
+    // Nothing to clear.
+  }
+}
+
 /** The bearer token the API verifies, or null when signed out / not configured. */
 export async function accessToken(): Promise<string | null> {
-  if (!supabaseConfigured) return null;
-  const { data } = await supabase().auth.getSession();
-  return data.session?.access_token ?? null;
+  if (supabaseConfigured) {
+    const { data } = await supabase().auth.getSession();
+    if (data.session?.access_token) return data.session.access_token;
+  }
+  return ownerCodeToken();
 }
 
 /**
@@ -57,6 +85,7 @@ export async function signInWithGoogle(redirectTo: string): Promise<string | nul
 }
 
 export async function signOutOwner(): Promise<void> {
+  clearOwnerCodeToken();
   if (!supabaseConfigured) return;
   await supabase().auth.signOut();
 }

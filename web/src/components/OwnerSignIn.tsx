@@ -2,7 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { KeyRound, Lock, Mail } from 'lucide-react';
 import { useI18n } from '../i18n';
-import { OWNER_EMAIL, signInWithGoogle, supabase, supabaseConfigured } from '../lib/supabase';
+import {
+  OWNER_EMAIL,
+  setOwnerCodeToken,
+  signInWithGoogle,
+  supabase,
+  supabaseConfigured,
+} from '../lib/supabase';
+import { api, ApiError } from '../lib/api';
 import { Field, btnGhost, btnPrimary } from './ui';
 
 type Step = 'email' | 'code';
@@ -31,9 +38,18 @@ function GoogleMark() {
   );
 }
 
-export function OwnerSignIn({ onSignedIn, adapter }: { onSignedIn: () => void; adapter: string }) {
+export function OwnerSignIn({
+  onSignedIn,
+  adapter,
+  codeLogin,
+}: {
+  onSignedIn: () => void;
+  adapter: string;
+  codeLogin?: boolean;
+}) {
   const { t } = useI18n();
   const [step, setStep] = useState<Step>('email');
+  const [accessCode, setAccessCode] = useState('');
 
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
@@ -91,6 +107,23 @@ export function OwnerSignIn({ onSignedIn, adapter }: { onSignedIn: () => void; a
       data.subscription.unsubscribe();
     };
   }, []);
+
+  const signInWithAccessCode = async () => {
+    setError(null);
+    setNotice(null);
+    if (!accessCode.trim()) return;
+    setBusy(true);
+    try {
+      const result = await api.ownerLogin(OWNER_EMAIL, accessCode.trim());
+      setOwnerCodeToken(result.token);
+      setAccessCode('');
+      onSignedIn();
+    } catch (caught) {
+      setError(caught instanceof ApiError ? caught.message : t('common.error'));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const google = async () => {
     setError(null);
@@ -176,6 +209,62 @@ export function OwnerSignIn({ onSignedIn, adapter }: { onSignedIn: () => void; a
     }
   };
 
+  if (!supabaseConfigured && codeLogin) {
+    return (
+      <div className="container-page py-20">
+        <div className="mx-auto max-w-md rounded-card border border-stone bg-ink-2 p-7">
+          <Lock size={20} strokeWidth={1.5} className="text-gold" aria-hidden="true" />
+          <h1 className="mt-4 text-[20px] text-bone">{t('admin.signInCodeTitle')}</h1>
+          <p className="mt-2 text-[13px] leading-relaxed text-slate">{t('admin.signInCodeNote')}</p>
+
+          <div className="mt-6 rounded-btn border border-stone bg-ink px-4 py-3">
+            <p className="label">{t('admin.signInEmailLabel')}</p>
+            <p className="mt-1 break-all font-mono text-[13px] text-bone" dir="ltr">
+              {OWNER_EMAIL}
+            </p>
+          </div>
+
+          <Field label={t('admin.signInAccessCodeLabel')}>
+            <input
+              type="password"
+              autoComplete="current-password"
+              value={accessCode}
+              onChange={(event) => setAccessCode(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' && accessCode.trim()) void signInWithAccessCode();
+              }}
+              className="field font-mono"
+              dir="ltr"
+              placeholder={t('admin.signInAccessCodePlaceholder')}
+            />
+          </Field>
+
+          <button
+            type="button"
+            disabled={busy || !accessCode.trim()}
+            onClick={() => void signInWithAccessCode()}
+            className={`${btnPrimary} mt-4 w-full justify-center`}
+          >
+            <KeyRound size={15} strokeWidth={1.7} aria-hidden="true" />
+            {busy ? t('admin.signInCodeWorking') : t('admin.signInCodeButton')}
+          </button>
+
+          {error ? (
+            <p className="mt-4 rounded-btn border border-signal-red/40 bg-signal-red/10 p-3 text-[12.5px] text-bone/90">
+              {error}
+            </p>
+          ) : null}
+
+          <p className="mt-5 text-[11.5px] leading-relaxed text-slate">{t('admin.signInCodeOwnerNote')}</p>
+          <p className="mt-2 font-mono text-[11px] text-slate">adapter: {adapter}</p>
+          <Link to="/" className={`${btnGhost} mt-4`}>
+            {t('admin.backHome')}
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
   if (!supabaseConfigured) {
     return (
       <div className="container-page py-20">
@@ -196,10 +285,11 @@ export function OwnerSignIn({ onSignedIn, adapter }: { onSignedIn: () => void; a
               <span className="font-mono">{OWNER_EMAIL}</span>. Then confirm the address once.
             </li>
             <li>
-              <span className="font-mono text-[11.5px] text-gold-soft">3</span> Run{' '}
-              <span className="font-mono">0001</span>, <span className="font-mono">0002</span> and{' '}
-              <span className="font-mono">0003</span> from <span className="font-mono">server/migrations</span>, then the
-              profile insert printed at the end of <span className="font-mono">0003_seed.sql</span> with{' '}
+              <span className="font-mono text-[11.5px] text-gold-soft">3</span> Run all migrations{' '}
+              <span className="font-mono">0001</span> to <span className="font-mono">0009</span> from{' '}
+              <span className="font-mono">server/migrations</span> in order in the Supabase SQL editor. After the owner
+              user exists, <span className="font-mono">0007_owner.sql</span> promotes{' '}
+              <span className="font-mono">{OWNER_EMAIL}</span> to{' '}
               <span className="font-mono">role = &apos;owner&apos;</span>.
             </li>
             <li>
@@ -214,7 +304,9 @@ export function OwnerSignIn({ onSignedIn, adapter }: { onSignedIn: () => void; a
               <span className="font-mono">SUPABASE_URL</span>,{' '}
               <span className="font-mono">SUPABASE_SERVICE_ROLE_KEY</span>, <span className="font-mono">OWNER_EMAIL</span>,{' '}
               <span className="font-mono">CORS_ORIGIN</span> with the real site origin, and{' '}
-              <span className="font-mono">NODE_ENV=production</span>.
+              <span className="font-mono">NODE_ENV=production</span>. The owner code sign-in also needs{' '}
+              <span className="font-mono">OWNER_SIGN_IN_CODE</span> and{' '}
+              <span className="font-mono">SESSION_SECRET</span>.
             </li>
           </ol>
 

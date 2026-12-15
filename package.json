@@ -11,6 +11,10 @@
     "dev:web": "npm run dev --workspace web",
     "dev:server": "npm run dev --workspace server",
     "build": "npm run build --workspace web && npm run build --workspace server",
-    "typecheck": "npm run typecheck --workspace web && npm run typecheck --workspace server"
+    "typecheck": "npm run typecheck --workspace web && npm run typecheck --workspace server",
+    "browserless:check": "node scripts/browserless-check.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "1.66.0"
   }
 }

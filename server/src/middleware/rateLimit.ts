@@ -23,3 +23,4 @@ export const trackLimiter = limiter(30, 60_000);
 export const reviewLimiter = limiter(10, 60_000);
 export const paymentLimiter = limiter(20, 60_000);
 export const adminLimiter = limiter(120, 60_000);
+export const authLimiter = limiter(10, 60_000);

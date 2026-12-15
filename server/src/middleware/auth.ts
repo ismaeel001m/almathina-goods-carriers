@@ -1,6 +1,7 @@
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
 import { createClient } from '@supabase/supabase-js';
 import { env, usesSupabase } from '../env.js';
+import { verifyOwnerToken } from '../lib/ownerSession.js';
 import { AppError } from './errors.js';
 
 export type Role = 'owner' | 'staff' | 'customer';
@@ -44,7 +45,19 @@ export const attachSession: RequestHandler = async (req, _res, next) => {
     const header = req.header('authorization');
     const token = header?.toLowerCase().startsWith('bearer ') ? header.slice(7).trim() : '';
 
-    if (token && usesSupabase) {
+    // Owner code sign in: a signed token issued by /api/auth/owner.
+    if (token.startsWith('owner.')) {
+      const verified = verifyOwnerToken(token);
+      if (verified) {
+        req.session = {
+          userId: 'owner-code',
+          email: verified.email,
+          role: 'owner',
+        };
+      }
+    }
+
+    if (!req.session && token && usesSupabase) {
       const client = supabaseVerifier();
       const { data, error } = await client.auth.getUser(token);
       if (!error && data.user) {

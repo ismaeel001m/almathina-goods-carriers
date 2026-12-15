@@ -38,9 +38,11 @@ Without Supabase credentials the API uses a local file store at
 `server/.data/db.json`, seeded from `server/src/data/seed.ts`. That is for
 development only: production uses the Supabase adapter.
 
-`DEV_OWNER=true` in `server/.env` gives the browser an owner session so
-`/admin/business` can be used without a Supabase project. It is ignored when
-`NODE_ENV=production`. `DEV_ROLE_SWITCH=true` lets a request send
+Without a Supabase project the owner still signs in at `/admin/business`: enter
+`OWNER_EMAIL` and `OWNER_SIGN_IN_CODE` (from `server/.env`). The server checks
+the email and code and returns a signed token valid for 12 hours, signed with
+`SESSION_SECRET`. `DEV_OWNER=true` remains a development-only shortcut, ignored
+when `NODE_ENV=production`. `DEV_ROLE_SWITCH=true` lets a request send
 `x-dev-role: customer` to prove that owner routes really do refuse other roles.
 
 ## Database
@@ -89,9 +91,11 @@ Two independent locks keep it to one person:
 - the server downgrades any token whose email is not `OWNER_EMAIL` to `customer`, even if a
   `profiles` row says otherwise.
 
-With no Supabase credentials the console is not open, it is unreachable, and it
-shows the setup steps instead. `DEV_OWNER=true` is the only way in locally, and
-only when `NODE_ENV` is not `production`.
+With no Supabase credentials, set `OWNER_SIGN_IN_CODE` and `SESSION_SECRET` on
+the API. The page then shows the owner email and access code form instead of
+the setup steps. Only `OWNER_EMAIL` with that code gets a token, and every write
+under `/api/admin` is refused without an owner session. Leave
+`OWNER_SIGN_IN_CODE` empty to hide the code form again.
 
 ### Configuring it once the Supabase project exists
 
@@ -128,6 +132,8 @@ only when `NODE_ENV` is not `production`.
    | `SUPABASE_URL` | `https://<project>.supabase.co` |
    | `SUPABASE_SERVICE_ROLE_KEY` | the service role key, server only |
    | `OWNER_EMAIL` | `almathinatransportation@gmail.com` |
+| `OWNER_SIGN_IN_CODE` | access code for the owner code sign in on `/admin/business`; empty hides the code form |
+| `SESSION_SECRET` | long random string that signs the owner code session token |
    | `CORS_ORIGIN` | `https://<the site>`, comma separated if there is more than one |
    | `NODE_ENV` | `production`, which disables `DEV_OWNER` and `DEV_ROLE_SWITCH` |
 

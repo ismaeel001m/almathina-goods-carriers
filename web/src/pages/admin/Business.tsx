@@ -68,7 +68,7 @@ export function BusinessConsole() {
     api
       .me()
       .then(setMe)
-      .catch(() => setMe({ signedIn: false, role: null, email: null, adapter: 'unknown' }));
+      .catch(() => setMe({ signedIn: false, role: null, email: null, adapter: 'unknown', ownerCodeLogin: false }));
   };
 
   useEffect(() => {
@@ -141,7 +141,7 @@ export function BusinessConsole() {
   }
 
   if (!isOwner) {
-    return <OwnerSignIn adapter={me.adapter} onSignedIn={refreshMe} />;
+    return <OwnerSignIn adapter={me.adapter} codeLogin={Boolean(me.ownerCodeLogin)} onSignedIn={refreshMe} />;
   }
 
   return (
@@ -155,12 +155,12 @@ export function BusinessConsole() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {supabaseConfigured ? (
+          {supabaseConfigured || me.ownerCodeLogin ? (
             <button
               type="button"
               onClick={async () => {
                 await signOutOwner();
-                setMe({ signedIn: false, role: null, email: null, adapter: me.adapter });
+                setMe({ signedIn: false, role: null, email: null, adapter: me.adapter, ownerCodeLogin: me.ownerCodeLogin });
               }}
               className={btnGhost}
             >
@@ -241,6 +241,11 @@ export function BusinessConsole() {
                     sacCode: profile.sacCode ?? '',
                     grievanceOfficerName: profile.grievanceOfficerName ?? '',
                     grievanceOfficerPhone: profile.grievanceOfficerPhone ?? '',
+                    mapUrl: profile.mapUrl ?? '',
+                    justdialUrl: profile.justdialUrl ?? '',
+                    udyamNo: profile.udyamNo ?? '',
+                    taglineTa: profile.taglineTa,
+                    taglineEn: profile.taglineEn,
                   }),
                 t('admin.saved'),
               )
@@ -813,6 +818,11 @@ function ContactTab({
     { key: 'sacCode', label: 'SAC code' },
     { key: 'grievanceOfficerName', label: 'Grievance officer' },
     { key: 'grievanceOfficerPhone', label: 'Grievance phone' },
+    { key: 'udyamNo', label: 'Udyam number (optional)' },
+    { key: 'taglineTa', label: 'Tagline (Tamil)' },
+    { key: 'taglineEn', label: 'Tagline (English)' },
+    { key: 'mapUrl', label: 'Google Maps link (optional)' },
+    { key: 'justdialUrl', label: 'JustDial link (optional)' },
   ];
 
   return (
@@ -1363,16 +1373,16 @@ function ServicesTab({ busy, onSave }: { busy: boolean; onSave: (slug: string, p
       {row ? (
         <div className="mt-5 grid gap-4 sm:grid-cols-2">
           <Field label="Title (Tamil)">
-            <input id="titleTa" defaultValue={row.titleTa ?? ''} className="field" />
+            <input key={`${slug}-titleTa`} id="titleTa" defaultValue={row.titleTa ?? ''} className="field" />
           </Field>
           <Field label="Title (English)">
-            <input id="titleEn" defaultValue={row.titleEn ?? ''} className="field" />
+            <input key={`${slug}-titleEn`} id="titleEn" defaultValue={row.titleEn ?? ''} className="field" />
           </Field>
           <Field label="Body (Tamil)">
-            <textarea id="bodyTa" defaultValue={row.bodyTa ?? ''} rows={6} className="field" />
+            <textarea key={`${slug}-bodyTa`} id="bodyTa" defaultValue={row.bodyTa ?? ''} rows={6} className="field" />
           </Field>
           <Field label="Body (English)">
-            <textarea id="bodyEn" defaultValue={row.bodyEn ?? ''} rows={6} className="field" />
+            <textarea key={`${slug}-bodyEn`} id="bodyEn" defaultValue={row.bodyEn ?? ''} rows={6} className="field" />
           </Field>
         </div>
       ) : null}

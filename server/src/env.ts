@@ -44,11 +44,21 @@ export const env = {
   // The only address that can hold the owner role. A verified Supabase token for
   // any other address is downgraded to customer in middleware/auth.ts.
   ownerEmail: (process.env.OWNER_EMAIL?.trim() || 'almathinatransportation@gmail.com').toLowerCase(),
+  // Sign in without Supabase: the owner enters the owner email and this code.
+  // Empty disables the code form; the Supabase sign in still works when set.
+  ownerSignInCode: process.env.OWNER_SIGN_IN_CODE?.trim() ?? '',
+  // Signs the local owner session token. Falls back to the review secret in dev.
+  sessionSecret:
+    process.env.SESSION_SECRET?.trim() ||
+    process.env.REVIEW_SECRET?.trim() ||
+    (isProd ? '' : 'dev-session-secret'),
   devOwner: process.env.DEV_OWNER === 'true' && !isProd,
   devRoleSwitch: process.env.DEV_ROLE_SWITCH === 'true' && !isProd,
 };
 
 export const usesSupabase = env.supabaseUrl.length > 0 && env.supabaseServiceKey.length > 0;
+/** True when the console can sign the owner in with an email and access code. */
+export const ownerCodeLogin = env.ownerSignInCode.length > 0 && env.sessionSecret.length > 0;
 
 /**
  * The role a Supabase key carries, or an empty string when it cannot be told.

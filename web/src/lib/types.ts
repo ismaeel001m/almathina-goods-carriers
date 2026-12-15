@@ -303,4 +303,5 @@ export interface MeResponse {
   role: 'owner' | 'staff' | 'customer' | null;
   email: string | null;
   adapter: string;
+  ownerCodeLogin?: boolean;
 }

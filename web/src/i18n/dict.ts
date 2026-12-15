@@ -425,6 +425,19 @@ export const dict = {
     ta: 'இந்த மின்னஞ்சலுக்கு கணக்கு இல்லை. முதலில் Supabase இல் உருவாக்கவும்.',
     en: 'There is no account for that address yet. Create it in Supabase first.',
   },
+  'admin.signInCodeTitle': { ta: 'உரிமையாளர் உள்நுழைவு', en: 'Owner sign in' },
+  'admin.signInCodeNote': {
+    ta: 'உரிமையாளர் மின்னஞ்சல் மற்றும் சேவையக உள்நுழைவு குறியீட்டை உள்ளிடவும்.',
+    en: 'Enter the owner email and the server access code.',
+  },
+  'admin.signInAccessCodeLabel': { ta: 'உள்நுழைவு குறியீடு', en: 'Access code' },
+  'admin.signInAccessCodePlaceholder': { ta: 'உள்நுழைவு குறியீடு', en: 'Access code' },
+  'admin.signInCodeButton': { ta: 'உரிமையாளராக உள்நுழை', en: 'Sign in as owner' },
+  'admin.signInCodeWorking': { ta: 'சரிபார்க்கிறது', en: 'Signing in' },
+  'admin.signInCodeOwnerNote': {
+    ta: 'வேறு யாரும் இங்கே உள்நுழைய முடியாது. சர்வர் உரிமையாளர் குறியீட்டு உள்நுழைவுக்கு ஒரு சர்வர் டோக்கனை உருவாக்கி, ஒவ்வொரு கோரிக்கையையும் அந்த டோக்கனுடன் சரிபார்க்கிறது.',
+    en: 'Nobody else can sign in here. The server signs a server token for the owner code sign-in and checks it on every request.',
+  },
   'admin.signInOnlyOwner': {
     ta: 'வேறு யாரும் இங்கே உள்நுழைய முடியாது. சர்வர் ஒவ்வொரு கோரிக்கையையும் Supabase டோக்கனுடன் சரிபார்க்கிறது.',
     en: 'Nobody else can sign in here. The server verifies the Supabase token on every request, not just at this screen.',
@@ -433,8 +446,8 @@ export const dict = {
   'admin.backHome': { ta: 'முகப்புக்கு', en: 'Back home' },
   'admin.setupTitle': { ta: 'உள்நுழைவு இன்னும் இணைக்கப்படவில்லை', en: 'Sign in is not connected yet' },
   'admin.setupNote': {
-    ta: 'இது ஒரு முறை செய்யும் தொழில்நுட்ப அமைப்பு. Supabase திட்டம் உருவானதும் கீழே உள்ள ஐந்து படிகளை முடிக்கவும்.',
-    en: 'This is a one time technical setup. Until the Supabase project exists the console stays locked, which is the safe state.',
+    ta: 'இது ஒரு முறை செய்யும் தொழில்நுட்ப அமைப்பு. கீழே உள்ள ஐந்து படிகளை முடிக்கவும், அல்லது குறியீட்டு உள்நுழைவுக்கு சேவையகத்தில் OWNER_SIGN_IN_CODE மற்றும் SESSION_SECRET அமைக்கவும்.',
+    en: 'This is a one time technical setup. Complete the five steps below, or set OWNER_SIGN_IN_CODE and SESSION_SECRET on the API to use the code sign-in.',
   },
   'admin.tabs.jobs': { ta: 'வேலைகள்', en: 'Jobs' },
   'admin.tabs.customers': { ta: 'வாடிக்கையாளர்கள்', en: 'Customers' },

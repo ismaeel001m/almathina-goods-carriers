@@ -31,6 +31,15 @@ const text = (max: number) => z.string().trim().max(max);
 const optionalText = (max: number) => z.string().trim().max(max).optional().or(z.literal(''));
 
 adminRouter.use(adminLimiter);
+// Every write under /api/admin belongs to the owner. Each route below also names
+// requireOwner, and this guard keeps a new route from ever skipping it.
+adminRouter.use((req, _res, next) => {
+  if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') {
+    next();
+    return;
+  }
+  requireOwner(req, _res, next);
+});
 
 adminRouter.get(
   '/admin/vehicles',

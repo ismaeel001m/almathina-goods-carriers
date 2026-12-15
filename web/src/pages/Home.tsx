@@ -50,6 +50,20 @@ export function Home() {
     answer: t(`home.faq.${index}.a` as 'home.faq.1.a'),
   }));
 
+  // Titles come from the backend when services were edited in the console.
+  const services = data.services.length
+    ? data.services.map((row) => {
+        const copy = SERVICES.find((item) => item.slug === row.slug);
+        return {
+          slug: row.slug,
+          titleTa: row.titleTa ?? copy?.titleTa ?? '',
+          titleEn: row.titleEn ?? copy?.titleEn ?? '',
+          summaryTa: copy?.summaryTa ?? '',
+          summaryEn: copy?.summaryEn ?? '',
+        };
+      })
+    : SERVICES;
+
   return (
     <>
       <section className="relative overflow-hidden border-b border-stone">
@@ -141,7 +155,7 @@ export function Home() {
         <div className="container-page grid grid-cols-2 divide-x divide-stone py-6 sm:grid-cols-4">
           {[
             { value: String(data.vehicles.length), label: t('home.stats.vehicles') },
-            { value: String(data.services.length || SERVICES.length), label: t('home.stats.services') },
+            { value: String(services.length), label: t('home.stats.services') },
             { value: t('coverage.local'), label: t('home.stats.base') },
             { value: '7 am – 9 pm', label: t('home.stats.hours') },
           ].map((item, index) => (
@@ -158,7 +172,7 @@ export function Home() {
           <SectionHeading eyebrow="01" title={t('home.services.title')} sub={t('home.services.sub')} />
         </Reveal>
         <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {SERVICES.map((service, index) => {
+          {services.map((service, index) => {
             const Icon = ICONS[service.slug] ?? Package;
             return (
               <Reveal key={service.slug} delay={index * 40}>

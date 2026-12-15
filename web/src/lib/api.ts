@@ -139,6 +139,11 @@ export const api = {
       body: JSON.stringify({}),
     }),
   me: () => request<MeResponse>('/api/me', { cache: 'no-store' }),
+  ownerLogin: (email: string, code: string) =>
+    request<{ token: string; email: string; role: 'owner'; expiresAt: string }>('/api/auth/owner', {
+      method: 'POST',
+      body: JSON.stringify({ email, code }),
+    }),
   adminQuotes: () => request<{ quotes: AdminQuoteRow[] }>('/api/admin/quotes'),
   customers: () => request<{ customers: CustomerRecord[] }>('/api/admin/customers', { cache: 'no-store' }),
   emailCustomersCsv: () =>
