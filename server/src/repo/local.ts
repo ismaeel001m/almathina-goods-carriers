@@ -81,7 +81,7 @@ export function createLocalRepo(): Repo {
           .sort((a, b) => a.sort - b.sort),
         rates: db.rates.filter((r) => r.active).sort((a, b) => a.sort - b.sort),
         services: db.services.filter((s) => s.published).sort((a, b) => a.sort - b.sort),
-        media: db.media.filter((m) => m.published && m.publiclyVisible),
+        media: db.media.filter((m) => m.kind !== 'document' && m.published && m.publiclyVisible),
         busy: busyFrom(db.shipments).filter((b) => b.date >= today()),
       };
     },
@@ -279,6 +279,25 @@ export function createLocalRepo(): Repo {
       void changedBy;
       write(db);
       return next;
+    },
+
+    async allMedia(): Promise<MediaRow[]> {
+      return read()
+        .media.slice()
+        .sort((a, b) => a.sort - b.sort);
+    },
+
+    async mediaById(mediaId: string): Promise<MediaRow | null> {
+      return read().media.find((m) => m.id === mediaId) ?? null;
+    },
+
+    async deleteMedia(mediaId: string): Promise<boolean> {
+      const db = read();
+      const next = db.media.filter((m) => m.id !== mediaId);
+      if (next.length === db.media.length) return false;
+      db.media = next;
+      write(db);
+      return true;
     },
 
     async audit(row: Omit<AuditRow, 'id' | 'changedAt'>): Promise<void> {

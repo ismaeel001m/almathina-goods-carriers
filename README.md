@@ -158,8 +158,16 @@ Authentication → Users; nothing else has to change.
 3. Console uploads go to the `business-media` bucket, so they survive a redeploy.
    Without Supabase they are written to `server/.data/media`. Either way the URL
    stays `/media/<file>` and this API serves it with the service key, so the bucket
-   stays private and no public object URLs are handed out. `/health` reports which
-   backend is in use.
+   stays private and no public object URLs are handed out. Only photos and videos
+   are served there. A PDF left in that bucket by an upload before the document
+   store existed still 404s for the public, but the owner can open it, as an
+   attachment with no caching, so older document rows keep working.
+4. PDFs are private papers, so they go to a second bucket, `business-documents`
+   (`SUPABASE_DOCS_BUCKET`), kept out of `/api/business`, and downloaded through
+   `GET /api/admin/documents/<file>` as an attachment, owner only. Without Supabase
+   they live in `server/.data/documents`. `/health` reports both backends.
+5. Removing a media item with `DELETE /api/admin/media/:id` deletes the stored file
+   first, then the row. An embed row has no file and is removed on its own.
 
 ## API
 
@@ -174,7 +182,9 @@ Authentication → Users; nothing else has to change.
 | `GET/POST/PATCH/DELETE /api/admin/vehicles` | owner |
 | `PATCH /api/admin/rates/:rateClass` | owner |
 | `PATCH /api/admin/services/:slug` | owner |
-| `POST/PATCH /api/admin/media`, `POST /api/admin/media/upload` | owner |
+| `GET/POST/PATCH /api/admin/media`, `POST /api/admin/media/upload` | owner, the listing includes documents |
+| `DELETE /api/admin/media/:id` | owner, deletes the stored file and the row |
+| `GET /api/admin/documents/:file` | owner, attachment download of a PDF |
 | `POST /api/admin/vehicles/:id/photo` | owner, uploads that vehicle's photo and drops the one it replaces; `PATCH /api/admin/vehicles/:id` with `photoUrl: null` clears it |
 | `GET /api/admin/quotes` | owner |
 | `POST /api/payments/order` | public, creates a Razorpay order for the advance |

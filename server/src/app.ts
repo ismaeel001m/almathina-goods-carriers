@@ -2,10 +2,10 @@ import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import { env, usesSupabase } from './env.js';
-import { mediaBackend, readMedia } from './lib/media.js';
+import { documentBackend, isPublicMediaType, mediaBackend, readMedia } from './lib/media.js';
 import { attachSession } from './middleware/auth.js';
 import { sameOrigin } from './middleware/sameOrigin.js';
-import { errorHandler, notFound } from './middleware/errors.js';
+import { AppError, errorHandler, notFound } from './middleware/errors.js';
 import { publicRouter } from './routes/public.js';
 import { quoteRouter } from './routes/quotes.js';
 import { adminRouter } from './routes/admin.js';
@@ -53,6 +53,7 @@ export function createApp() {
       adapter: adapterName,
       supabase: usesSupabase,
       media: mediaBackend,
+      documents: documentBackend,
       time: new Date().toISOString(),
     });
   });
@@ -73,7 +74,8 @@ export function createApp() {
   app.use('/api', adminRouter);
 
   // Uploads keep a /media/<name> URL whether the bytes sit in Supabase storage or
-  // on local disk, so the site does not care which backend is configured.
+  // on local disk, so the site does not care which backend is configured. Only
+  // photos and videos are public: documents have their own owner-only route.
   app.get('/media/:name', async (req, res, next) => {
     const name = String(req.params.name);
     if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(name)) {
@@ -88,6 +90,19 @@ export function createApp() {
       }
       res.set('Content-Type', file.contentType);
       res.set('X-Content-Type-Options', 'nosniff');
+      if (!isPublicMediaType(file.contentType)) {
+        // A PDF uploaded before the document store existed still carries a
+        // /media URL. It is not public any more, but the owner must still be
+        // able to open it, so it is handed out as a private download only.
+        if (req.session?.role !== 'owner') {
+          res.status(404).json({ error: { code: 'not_found', message: 'No such file.' } });
+          return;
+        }
+        res.set('Content-Disposition', `attachment; filename="${name}"`);
+        res.set('Cache-Control', 'private, no-store');
+        res.send(file.body);
+        return;
+      }
       // Names carry a random id and are never reused, so the bytes never change.
       res.set('Cache-Control', 'public, max-age=31536000, immutable');
       res.send(file.body);

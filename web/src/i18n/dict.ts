@@ -501,6 +501,7 @@ export const dict = {
     en: 'Why is this booking being removed? The customer is told by WhatsApp or email.',
   },
   'admin.deleted': { ta: 'முன்பதிவு நீக்கப்பட்டு வாடிக்கையாளருக்கு தெரிவிக்கப்பட்டது.', en: 'Booking removed and the customer notified.' },
+  'admin.mediaRemoved': { ta: 'கோப்பு நீக்கப்பட்டது.', en: 'File removed.' },
   'admin.verifiedMsg': { ta: 'முன்பதிவு சரிபார்க்கப்பட்டது.', en: 'Booking verified.' },
   'admin.customers.note': {
     ta: 'ஒரே தொலைபேசி எண்ணில் வந்த அனைத்து முன்பதிவுகளும் ஒரே இடத்தில். அதிக முன்பதிவுகள் உள்ள எண் மேலே இருக்கும்; நீக்கப்பட்ட முன்பதிவுகள் தனியாக எண்ணப்படும்.',

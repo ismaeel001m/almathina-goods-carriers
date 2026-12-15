@@ -4,12 +4,14 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { env, usesSupabase } from '../env.js';
 
 /**
- * Uploaded photos, videos and documents. With Supabase configured they live in
- * the media bucket, so a redeploy on Render no longer loses them; without it they
- * stay in `server/.data/media` for local work. Either way the row keeps a
- * `/media/<name>` URL and this API serves it, so the site and old rows are
- * unchanged. The bucket is private, so objects are read with the service key
- * rather than exposed as public URLs.
+ * Uploaded files live in two stores. Photos and videos are the shopfront, served
+ * at `/media/<name>` with a long public cache. Documents are the owner's papers
+ * (permits, licences, invoices): they sit in their own private bucket and are
+ * only ever handed out by the owner-only attachment route, so a PDF can never be
+ * reached from the public site or the public business payload.
+ *
+ * With Supabase configured both stores are buckets, so a redeploy on Render no
+ * longer loses them; without it they stay under `server/.data` for local work.
  */
 let client: SupabaseClient | null = null;
 
@@ -22,28 +24,33 @@ function storage(): SupabaseClient {
   return client;
 }
 
-function diskDir(): string {
-  return path.join(env.dataDir, 'media');
+interface Store {
+  bucket: string;
+  dir: string;
 }
 
-/** Where the next upload will go, for the health line and the README. */
-export const mediaBackend = usesSupabase ? `supabase:${env.mediaBucket}` : 'disk';
+const publicStore: Store = { bucket: env.mediaBucket, dir: path.join(env.dataDir, 'media') };
+const documentStore: Store = { bucket: env.docsBucket, dir: path.join(env.dataDir, 'documents') };
 
-export async function putMedia(name: string, body: Buffer, contentType: string): Promise<void> {
+/** Where the next upload will go, for the health line and the README. */
+export const mediaBackend = usesSupabase ? `supabase:${publicStore.bucket}` : 'disk';
+export const documentBackend = usesSupabase ? `supabase:${documentStore.bucket}` : 'disk';
+
+async function put(store: Store, name: string, body: Buffer, contentType: string): Promise<void> {
   if (usesSupabase) {
     const { error } = await storage()
-      .storage.from(env.mediaBucket)
+      .storage.from(store.bucket)
       .upload(name, body, { contentType, upsert: false });
     if (error) throw new Error(`Supabase storage upload failed: ${error.message}`);
     return;
   }
-  fs.mkdirSync(diskDir(), { recursive: true });
-  fs.writeFileSync(path.join(diskDir(), name), body);
+  fs.mkdirSync(store.dir, { recursive: true });
+  fs.writeFileSync(path.join(store.dir, name), body);
 }
 
-export async function readMedia(name: string): Promise<{ body: Buffer; contentType: string } | null> {
+async function read(store: Store, name: string): Promise<{ body: Buffer; contentType: string } | null> {
   if (usesSupabase) {
-    const { data, error } = await storage().storage.from(env.mediaBucket).download(name);
+    const { data, error } = await storage().storage.from(store.bucket).download(name);
     if (error) {
       // A missing object is a 404, not a server fault. Anything else is real.
       if (/not found|does not exist/i.test(error.message)) return null;
@@ -56,18 +63,53 @@ export async function readMedia(name: string): Promise<{ body: Buffer; contentTy
     };
   }
 
-  const file = path.join(diskDir(), name);
+  const file = path.join(store.dir, name);
   if (!fs.existsSync(file)) return null;
   return { body: fs.readFileSync(file), contentType: contentTypeFor(name) };
 }
 
-export async function removeMedia(name: string): Promise<void> {
+async function remove(store: Store, name: string): Promise<void> {
   if (usesSupabase) {
-    const { error } = await storage().storage.from(env.mediaBucket).remove([name]);
+    const { error } = await storage().storage.from(store.bucket).remove([name]);
     if (error) throw new Error(`Supabase storage delete failed: ${error.message}`);
     return;
   }
-  fs.rmSync(path.join(diskDir(), name), { force: true });
+  fs.rmSync(path.join(store.dir, name), { force: true });
+}
+
+// Photos and videos: the public side of the site.
+export async function putMedia(name: string, body: Buffer, contentType: string): Promise<void> {
+  await put(publicStore, name, body, contentType);
+}
+
+export function readMedia(name: string): Promise<{ body: Buffer; contentType: string } | null> {
+  return read(publicStore, name);
+}
+
+export function removeMedia(name: string): Promise<void> {
+  return remove(publicStore, name);
+}
+
+// Documents: owner-only, never served from a public URL.
+export async function putDocument(name: string, body: Buffer, contentType: string): Promise<void> {
+  await put(documentStore, name, body, contentType);
+}
+
+export function readDocument(name: string): Promise<{ body: Buffer; contentType: string } | null> {
+  return read(documentStore, name);
+}
+
+export function removeDocument(name: string): Promise<void> {
+  return remove(documentStore, name);
+}
+
+/**
+ * Whether a stored file belongs in the public store at all. Only images and
+ * videos do; a PDF found there is left over from before the split and must not
+ * be served inline from the public site while it is still around.
+ */
+export function isPublicMediaType(contentType: string): boolean {
+  return /^(image|video)\//.test(contentType);
 }
 
 function contentTypeFor(name: string): string {

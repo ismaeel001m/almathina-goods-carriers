@@ -270,5 +270,10 @@ export interface Repo {
   updateService(slug: string, patch: Partial<ServiceRow>, changedBy: string): Promise<ServiceRow | null>;
   createMedia(media: MediaRow, changedBy: string): Promise<MediaRow>;
   updateMedia(id: string, patch: Partial<MediaRow>, changedBy: string): Promise<MediaRow | null>;
+  /** Every item, documents included, for the owner console. */
+  allMedia(): Promise<MediaRow[]>;
+  mediaById(id: string): Promise<MediaRow | null>;
+  /** Removes the row only; the caller deletes the stored file. */
+  deleteMedia(id: string): Promise<boolean>;
   audit(row: Omit<AuditRow, 'id' | 'changedAt'>): Promise<void>;
 }

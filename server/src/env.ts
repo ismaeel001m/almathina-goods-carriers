@@ -21,6 +21,9 @@ export const env = {
   supabaseUrl: process.env.SUPABASE_URL?.trim() ?? '',
   supabaseServiceKey: process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ?? '',
   mediaBucket: process.env.SUPABASE_MEDIA_BUCKET?.trim() || 'business-media',
+  // Documents are kept apart from photos so they never sit behind the public
+  // media route or the public business payload.
+  docsBucket: process.env.SUPABASE_DOCS_BUCKET?.trim() || 'business-documents',
   // Razorpay. Leave empty to keep online payment switched off; the site then
   // says the advance is collected by phone, which is how it works today.
   razorpayKeyId: process.env.RAZORPAY_KEY_ID?.trim() ?? '',

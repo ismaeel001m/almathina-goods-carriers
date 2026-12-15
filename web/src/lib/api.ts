@@ -5,6 +5,7 @@ import type {
   EstimateResponse,
   GoodsCategory,
   JobsResponse,
+  MediaRow,
   MeResponse,
   NotificationRow,
   PaymentOrder,
@@ -171,9 +172,28 @@ export const api = {
       body,
       headers: await authHeaders(),
     });
-    const payload = (await response.json()) as { media?: unknown; error?: { message?: string } };
-    if (!response.ok) throw new ApiError(response.status, 'upload_failed', payload.error?.message ?? 'Upload failed.');
+    const payload = parseJson(await response.text()) as { media?: unknown; error?: { message?: string } } | null;
+    if (!response.ok) throw new ApiError(response.status, 'upload_failed', payload?.error?.message ?? 'Upload failed.');
     return payload as { media: unknown };
+  },
+  adminMedia: () => request<{ media: MediaRow[] }>('/api/admin/media', { cache: 'no-store' }),
+  deleteMedia: (mediaId: string) =>
+    request<{ removed: string }>(`/api/admin/media/${encodeURIComponent(mediaId)}`, { method: 'DELETE' }),
+  // Documents need the session token, so a plain link cannot fetch them: pull the
+  // bytes and hand the browser a local file instead.
+  downloadDocument: async (url: string) => {
+    const response = await fetch(`${BASE}${url}`, { headers: await authHeaders() });
+    if (!response.ok) {
+      throw new ApiError(response.status, 'download_failed', 'The document could not be downloaded.');
+    }
+    const href = URL.createObjectURL(await response.blob());
+    const link = document.createElement('a');
+    link.href = href;
+    link.download = url.split('/').pop() ?? 'document.pdf';
+    link.click();
+    // Revoking in the same tick can cancel a download the browser has only just
+    // started, so the object URL outlives the click for a minute.
+    window.setTimeout(() => URL.revokeObjectURL(href), 60_000);
   },
   uploadVehiclePhoto: async (vehicleId: string, file: File) => {
     const body = new FormData();

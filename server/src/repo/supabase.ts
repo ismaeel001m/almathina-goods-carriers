@@ -395,7 +395,8 @@ export function createSupabaseRepo(): Repo {
         vehicles: vehicles.map(toVehicle).filter((v) => v.published && v.active).sort((a, b) => a.sort - b.sort),
         rates: rates.map(toRate).filter((r) => r.active).sort((a, b) => a.sort - b.sort),
         services: services.map(toService).filter((s) => s.published).sort((a, b) => a.sort - b.sort),
-        media: media.map(toMedia).filter((m) => m.published && m.publiclyVisible),
+        // Documents are private papers, never part of the public feed.
+        media: media.map(toMedia).filter((m) => m.kind !== 'document' && m.published && m.publiclyVisible),
         busy: shipments
           .map((row) => toShipment(row))
           .filter(
@@ -752,6 +753,24 @@ export function createSupabaseRepo(): Repo {
         .maybeSingle();
       if (error) throw new Error(error.message);
       return data ? toMedia(data as Row) : null;
+    },
+
+    async allMedia(): Promise<MediaRow[]> {
+      const { data, error } = await client.from('media').select('*').order('sort', { ascending: true });
+      if (error) throw new Error(error.message);
+      return ((data ?? []) as Row[]).map(toMedia);
+    },
+
+    async mediaById(mediaId: string): Promise<MediaRow | null> {
+      const { data, error } = await client.from('media').select('*').eq('id', mediaId).maybeSingle();
+      if (error) throw new Error(error.message);
+      return data ? toMedia(data as Row) : null;
+    },
+
+    async deleteMedia(mediaId: string): Promise<boolean> {
+      const { data, error } = await client.from('media').delete().eq('id', mediaId).select('id');
+      if (error) throw new Error(error.message);
+      return ((data ?? []) as Row[]).length > 0;
     },
 
     async audit(row): Promise<void> {

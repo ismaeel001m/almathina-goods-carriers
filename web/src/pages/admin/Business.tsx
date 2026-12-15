@@ -14,6 +14,7 @@ import type {
   BusinessProfile,
   CustomerRecord,
   JobsResponse,
+  MediaRow,
   MeResponse,
   NotificationRow,
   Shipment,
@@ -58,6 +59,7 @@ export function BusinessConsole() {
   const [quotes, setQuotes] = useState<AdminQuoteRow[]>([]);
   const [busy, setBusy] = useState(false);
   const [spam, setSpam] = useState<{ ref: string; reason: string; notify: boolean } | null>(null);
+  const [mediaVersion, setMediaVersion] = useState(0);
 
   const refreshMe = () => {
     api
@@ -106,13 +108,14 @@ export function BusinessConsole() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOwner]);
 
-  const run = async (action: () => Promise<unknown>, message?: string) => {
+  // null keeps the console quiet, for actions like a download that change nothing.
+  const run = async (action: () => Promise<unknown>, message: string | null = t('admin.saved')) => {
     setBusy(true);
     setError(null);
     setNotice(null);
     try {
       await action();
-      setNotice(message ?? t('admin.saved'));
+      setNotice(message);
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : t('common.error'));
     } finally {
@@ -280,8 +283,26 @@ export function BusinessConsole() {
         {tab === 'media' ? (
           <MediaTab
             busy={busy}
-            onUpload={(file) => run(() => api.uploadMedia(file), t('admin.saved'))}
-            onAddEmbed={(payload) => run(() => api.createMedia(payload), t('admin.saved'))}
+            version={mediaVersion}
+            onUpload={(file) =>
+              run(async () => {
+                await api.uploadMedia(file);
+                setMediaVersion((current) => current + 1);
+              }, t('admin.saved'))
+            }
+            onAddEmbed={(payload) =>
+              run(async () => {
+                await api.createMedia(payload);
+                setMediaVersion((current) => current + 1);
+              }, t('admin.saved'))
+            }
+            onRemove={(mediaId) =>
+              run(async () => {
+                await api.deleteMedia(mediaId);
+                setMediaVersion((current) => current + 1);
+              }, t('admin.mediaRemoved'))
+            }
+            onDownload={(url) => run(() => api.downloadDocument(url), null)}
           />
         ) : null}
         {tab === 'legal' ? <LegalTab /> : null}
@@ -1365,16 +1386,29 @@ function RatesTab({
 
 function MediaTab({
   busy,
+  version,
   onUpload,
   onAddEmbed,
+  onRemove,
+  onDownload,
 }: {
   busy: boolean;
+  version: number;
   onUpload: (file: File) => void;
   onAddEmbed: (payload: Record<string, unknown>) => void;
+  onRemove: (mediaId: string) => void;
+  onDownload: (url: string) => void;
 }) {
   const { t } = useI18n();
-  const { data } = useBusinessData();
+  const [items, setItems] = useState<MediaRow[] | null>(null);
   const [embed, setEmbed] = useState('');
+
+  useEffect(() => {
+    api
+      .adminMedia()
+      .then((response) => setItems(response.media))
+      .catch(() => setItems([]));
+  }, [version]);
 
   return (
     <div className="space-y-4">
@@ -1412,17 +1446,52 @@ function MediaTab({
       </div>
 
       <div className="grid gap-3 sm:grid-cols-3">
-        {data.media.length === 0 ? (
+        {items === null ? (
+          <p className="text-[13px] text-slate">{t('common.loading')}</p>
+        ) : items.length === 0 ? (
           <p className="text-[13px] text-slate">No media published yet. Uploads appear here once the API returns them.</p>
         ) : (
-          data.media.map((item) => (
+          items.map((item) => (
             <div key={item.id} className="card overflow-hidden">
               {item.kind === 'photo' ? (
                 <img src={item.url} alt={item.altEn || item.altTa || ''} className="h-36 w-full object-cover" loading="lazy" />
+              ) : item.kind === 'video' ? (
+                <video
+                  src={item.url}
+                  className="h-36 w-full bg-ink object-cover"
+                  muted
+                  playsInline
+                  preload="metadata"
+                  aria-label={item.altEn || item.altTa || item.section}
+                />
               ) : (
-                <div className="flex h-36 items-center justify-center bg-ink text-[12px] text-slate">{item.kind}</div>
+                <div className="flex h-36 items-center justify-center bg-ink text-[12px] text-slate">
+                  {item.kind === 'document' ? 'PDF, owner only' : item.kind}
+                </div>
               )}
-              <p className="px-3 py-2 text-[12px] text-slate">{item.section}</p>
+              <div className="flex items-center justify-between gap-2 px-3 py-2">
+                <p className="text-[12px] text-slate">{item.kind === 'video' ? `${item.section} video` : item.section}</p>
+                <div className="flex items-center gap-2">
+                  {item.kind === 'document' ? (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => onDownload(item.url)}
+                      className="text-[12px] text-gold-soft underline decoration-gold-soft/40 underline-offset-2"
+                    >
+                      Download
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => onRemove(item.id)}
+                    className="text-[12px] text-signal-red underline decoration-signal-red/40 underline-offset-2"
+                  >
+                    Remove
+                  </button>
+                </div>
+              </div>
             </div>
           ))
         )}

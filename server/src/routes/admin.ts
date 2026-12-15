@@ -9,7 +9,7 @@ import { requireOwner } from '../middleware/auth.js';
 import { adminLimiter } from '../middleware/rateLimit.js';
 import { GOODS_CATEGORIES, repo } from '../repo/index.js';
 import { deliver } from '../lib/messaging.js';
-import { putMedia, removeMedia } from '../lib/media.js';
+import { putDocument, putMedia, readDocument, removeDocument, removeMedia } from '../lib/media.js';
 import { looksRealEmail, looksRealPhone } from '../lib/contact.js';
 import { paymentsEnabled, razorpay } from '../lib/razorpay.js';
 import type {
@@ -758,6 +758,72 @@ adminRouter.patch(
   }),
 );
 
+/**
+ * Which stored file backs a media row. Embeds point at YouTube or Instagram and
+ * have no file of ours, so there is nothing to remove.
+ */
+function storedFile(url: string): { name: string; document: boolean } | null {
+  if (url.startsWith('/api/admin/documents/')) return { name: path.basename(url), document: true };
+  if (url.startsWith('/media/')) return { name: path.basename(url), document: false };
+  return null;
+}
+
+adminRouter.delete(
+  '/admin/media/:mediaId',
+  requireOwner,
+  asyncHandler(async (req, res) => {
+    const media = await repo().mediaById(String(req.params.mediaId));
+    if (!media) throw new AppError(404, 'not_found', 'No such media item.');
+    const stored = storedFile(media.url);
+    if (stored) {
+      // Delete the bytes first: a row that outlives its file can be uploaded
+      // again, but a file with no row is invisible and unreachable forever.
+      try {
+        if (stored.document) await removeDocument(stored.name);
+        else await removeMedia(stored.name);
+      } catch (caught) {
+        throw new AppError(
+          502,
+          'media_store_failed',
+          caught instanceof Error ? caught.message : 'The file could not be deleted.',
+        );
+      }
+    }
+    await repo().deleteMedia(media.id);
+    await repo().audit({
+      tableName: 'media',
+      rowId: media.id,
+      action: 'delete',
+      oldValue: media,
+      newValue: null,
+      changedBy: req.session?.email ?? 'owner',
+    });
+    res.json({ removed: media.id });
+  }),
+);
+
+/**
+ * Documents, owner only, always as a download. PDFs are never rendered inside
+ * the console origin, and the response is kept out of every cache.
+ */
+adminRouter.get(
+  '/admin/documents/:name',
+  requireOwner,
+  asyncHandler(async (req, res) => {
+    const name = String(req.params.name);
+    if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(name)) {
+      throw new AppError(404, 'not_found', 'No such document.');
+    }
+    const file = await readDocument(name);
+    if (!file) throw new AppError(404, 'not_found', 'No such document.');
+    res.set('Content-Type', file.contentType);
+    res.set('X-Content-Type-Options', 'nosniff');
+    res.set('Content-Disposition', `attachment; filename="${name}"`);
+    res.set('Cache-Control', 'private, no-store');
+    res.send(file.body);
+  }),
+);
+
 const ALLOWED: Record<string, { kind: MediaKind; ext: string; max: number }> = {
   'image/jpeg': { kind: 'photo', ext: '.jpg', max: 8 * 1024 * 1024 },
   'image/png': { kind: 'photo', ext: '.png', max: 8 * 1024 * 1024 },
@@ -771,6 +837,17 @@ const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 50 * 1024 * 1024, files: 1 },
 });
+
+adminRouter.get(
+  '/admin/media',
+  requireOwner,
+  asyncHandler(async (_req, res) => {
+    // Documents are left out of the public feed, so the console reads them here,
+    // where only the owner can see them.
+    res.set('Cache-Control', 'no-store');
+    res.json({ media: await repo().allMedia() });
+  }),
+);
 
 adminRouter.post(
   '/admin/media/upload',
@@ -786,9 +863,13 @@ adminRouter.post(
     if (file.size > rule.max) {
       throw new AppError(413, 'too_large', `That file is larger than ${Math.round(rule.max / 1024 / 1024)} MB.`);
     }
-    const name = `${id('file')}${rule.ext}`;
+    // A PDF is a private paper, so it goes to the document store and its URL is
+    // the owner-only attachment route. Photos and videos keep the public one.
+    const isDocument = rule.kind === 'document';
+    const name = `${id(isDocument ? 'doc' : 'file')}${rule.ext}`;
     try {
-      await putMedia(name, file.buffer, file.mimetype);
+      if (isDocument) await putDocument(name, file.buffer, file.mimetype);
+      else await putMedia(name, file.buffer, file.mimetype);
     } catch (caught) {
       throw new AppError(
         502,
@@ -799,12 +880,12 @@ adminRouter.post(
 
     const media: MediaRow = {
       id: id('med'),
-      url: `/media/${name}`,
+      url: isDocument ? `/api/admin/documents/${name}` : `/media/${name}`,
       kind: rule.kind,
       section: 'gallery',
       altTa: '',
       altEn: '',
-      publiclyVisible: true,
+      publiclyVisible: !isDocument,
       published: true,
       sort: 99,
       createdAt: new Date().toISOString(),
