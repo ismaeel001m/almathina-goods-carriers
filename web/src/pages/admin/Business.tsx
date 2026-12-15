@@ -17,18 +17,20 @@ import type {
   MediaRow,
   MeResponse,
   NotificationRow,
+  ReviewRow,
   Shipment,
   ShipmentStatus,
   Vehicle,
 } from '../../lib/types';
 
-type Tab = 'contact' | 'fleet' | 'jobs' | 'customers' | 'services' | 'rates' | 'media' | 'legal';
+type Tab = 'contact' | 'fleet' | 'jobs' | 'customers' | 'reviews' | 'services' | 'rates' | 'media' | 'legal';
 
 type TabKey =
   | 'admin.tabs.contact'
   | 'admin.tabs.fleet'
   | 'admin.tabs.jobs'
   | 'admin.tabs.customers'
+  | 'admin.tabs.reviews'
   | 'admin.tabs.services'
   | 'admin.tabs.rates'
   | 'admin.tabs.media'
@@ -39,6 +41,7 @@ const TABS: { id: Tab; key: TabKey }[] = [
   { id: 'fleet', key: 'admin.tabs.fleet' },
   { id: 'jobs', key: 'admin.tabs.jobs' },
   { id: 'customers', key: 'admin.tabs.customers' },
+  { id: 'reviews', key: 'admin.tabs.reviews' },
   { id: 'services', key: 'admin.tabs.services' },
   { id: 'rates', key: 'admin.tabs.rates' },
   { id: 'media', key: 'admin.tabs.media' },
@@ -171,6 +174,14 @@ export function BusinessConsole() {
           <button
             type="button"
             disabled={busy}
+            onClick={() => run(() => api.emailCustomersCsv(), t('admin.csvSent'))}
+            className={btnGhost}
+          >
+            {t('admin.emailCsv')}
+          </button>
+          <button
+            type="button"
+            disabled={busy}
             onClick={() => run(() => api.publish(), t('admin.saved'))}
             className={btnPrimary}
           >
@@ -271,6 +282,8 @@ export function BusinessConsole() {
         {tab === 'jobs' ? <JobsTab /> : null}
 
         {tab === 'customers' ? <CustomersTab /> : null}
+
+        {tab === 'reviews' ? <ReviewsTab /> : null}
 
         {tab === 'services' ? <ServicesTab busy={busy} onSave={(slug, patch) => run(() => api.updateService(slug, patch), t('admin.saved'))} /> : null}
         {tab === 'rates' ? (
@@ -453,6 +466,18 @@ export function BusinessConsole() {
                             type="button"
                             disabled={busy}
                             onClick={() =>
+                              void run(async () => {
+                                await api.sendBill(quote.ref);
+                              }, t('admin.billSent'))
+                            }
+                            className={`${btnGhost} !px-2 !py-0.5 !text-[11px]`}
+                          >
+                            {t('admin.bill')}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() =>
                               setSpam({
                                 ref: quote.ref,
                                 reason: '',
@@ -615,6 +640,53 @@ function CustomersTab() {
           </table>
         </div>
       )}
+    </div>
+  );
+}
+
+function ReviewsTab() {
+  const { t } = useI18n();
+  const [rows, setRows] = useState<ReviewRow[] | null>(null);
+
+  useEffect(() => {
+    api
+      .adminReviews()
+      .then((response) => setRows(response.reviews))
+      .catch(() => setRows([]));
+  }, []);
+
+  if (rows === null) return <p className="mt-2 text-[13px] text-slate">{t('common.loading')}</p>;
+  if (rows.length === 0) return <p className="mt-2 text-[13px] text-slate">{t('admin.reviews.empty')}</p>;
+
+  return (
+    <div>
+      <p className="max-w-[70ch] text-[12px] text-slate">{t('admin.reviews.note')}</p>
+      <div className="mt-3 overflow-x-auto rounded-card border border-stone">
+        <table className="w-full min-w-[620px] text-left text-[13px]">
+          <thead className="bg-ink-2 text-[10.5px] uppercase tracking-[0.1em] text-slate">
+            <tr>
+              <th className="px-3 py-2.5 font-medium">Ref</th>
+              <th className="px-3 py-2.5 font-medium">{t('admin.reviews.rating')}</th>
+              <th className="px-3 py-2.5 font-medium">Name</th>
+              <th className="px-3 py-2.5 font-medium">Comment</th>
+              <th className="px-3 py-2.5 font-medium">Date</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-stone">
+            {rows.map((row) => (
+              <tr key={row.id}>
+                <td className="px-3 py-2 font-mono text-gold-soft">{row.ref}</td>
+                <td className="whitespace-nowrap px-3 py-2 font-mono text-bone">
+                  {row.rating} / 5
+                </td>
+                <td className="px-3 py-2 text-bone/90">{row.customerName || '—'}</td>
+                <td className="max-w-[360px] px-3 py-2 text-bone/80">{row.comment || '—'}</td>
+                <td className="px-3 py-2 text-slate">{shortDate(row.createdAt)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

@@ -37,6 +37,10 @@ export const env = {
   whatsappPhoneId: process.env.WHATSAPP_PHONE_ID?.trim() ?? '',
   dataDir: path.resolve(process.cwd(), process.env.DATA_DIR?.trim() || '.data'),
   termsVersion: process.env.TERMS_VERSION?.trim() || '2026-12-01',
+  // Signs the public review link. Without it in production no review request is sent.
+  reviewSecret: process.env.REVIEW_SECRET?.trim() || (isProd ? '' : 'dev-review-secret'),
+  // Base URL used in customer emails and WhatsApp messages, for example https://almathina.in
+  publicSiteUrl: (process.env.PUBLIC_SITE_URL?.trim() || 'http://127.0.0.1:5173').replace(/\/$/, ''),
   // The only address that can hold the owner role. A verified Supabase token for
   // any other address is downgraded to customer in middleware/auth.ts.
   ownerEmail: (process.env.OWNER_EMAIL?.trim() || 'almathinatransportation@gmail.com').toLowerCase(),

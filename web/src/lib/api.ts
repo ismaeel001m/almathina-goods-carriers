@@ -11,6 +11,8 @@ import type {
   PaymentOrder,
   QuoteResponse,
   RazorpaySuccess,
+  ReviewInfo,
+  ReviewRow,
   Shipment,
   ShipmentStatus,
   TrackResponse,
@@ -139,6 +141,21 @@ export const api = {
   me: () => request<MeResponse>('/api/me', { cache: 'no-store' }),
   adminQuotes: () => request<{ quotes: AdminQuoteRow[] }>('/api/admin/quotes'),
   customers: () => request<{ customers: CustomerRecord[] }>('/api/admin/customers', { cache: 'no-store' }),
+  emailCustomersCsv: () =>
+    request<{ sent: boolean; to: string; rows: number }>('/api/admin/customers/email', {
+      method: 'POST',
+      body: JSON.stringify({}),
+    }),
+  sendBill: (ref: string) =>
+    request<{ sent: boolean; to: string }>(`/api/admin/quotes/${encodeURIComponent(ref)}/bill`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    }),
+  adminReviews: () => request<{ reviews: ReviewRow[] }>('/api/admin/reviews', { cache: 'no-store' }),
+  reviewInfo: (ref: string, token: string) =>
+    request<ReviewInfo>(`/api/reviews/${encodeURIComponent(ref)}?t=${encodeURIComponent(token)}`),
+  submitReview: (payload: { ref: string; token: string; rating: number; comment?: string; name?: string }) =>
+    request<{ review: ReviewRow }>('/api/reviews', { method: 'POST', body: JSON.stringify(payload) }),
   adminJobs: () => request<JobsResponse>('/api/admin/jobs', { cache: 'no-store' }),
   createJob: (payload: { ref: string; vehicleId?: string; pickupCity: string; scheduledFor: string; note?: string }) =>
     request<{ shipment: Shipment }>('/api/admin/jobs', { method: 'POST', body: JSON.stringify(payload) }),

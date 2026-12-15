@@ -9,7 +9,14 @@ interface Delivery {
   error: string | null;
 }
 
-async function sendEmail(row: NotificationRow): Promise<Delivery> {
+export interface DeliverOptions {
+  /** HTML body for Resend. The plain text row.body stays as the fallback. */
+  html?: string;
+  /** Base64 encoded files, for example a CSV report. */
+  attachments?: { filename: string; content: string }[];
+}
+
+async function sendEmail(row: NotificationRow, options: DeliverOptions): Promise<Delivery> {
   if (!emailConfigured) {
     return { status: 'skipped', error: 'email_not_configured' };
   }
@@ -25,6 +32,8 @@ async function sendEmail(row: NotificationRow): Promise<Delivery> {
         to: [row.to],
         subject: row.subject,
         text: row.body,
+        ...(options.html ? { html: options.html } : {}),
+        ...(options.attachments && options.attachments.length > 0 ? { attachments: options.attachments } : {}),
       }),
     });
     if (!response.ok) {
@@ -76,6 +85,6 @@ async function sendWhatsApp(row: NotificationRow): Promise<Delivery> {
   }
 }
 
-export function deliver(row: NotificationRow): Promise<Delivery> {
-  return row.channel === 'email' ? sendEmail(row) : sendWhatsApp(row);
+export function deliver(row: NotificationRow, options: DeliverOptions = {}): Promise<Delivery> {
+  return row.channel === 'email' ? sendEmail(row, options) : sendWhatsApp(row);
 }

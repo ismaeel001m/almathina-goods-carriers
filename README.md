@@ -54,6 +54,8 @@ Run in order in the Supabase SQL editor, or with the Supabase CLI:
 5. `server/migrations/0005_payments.sql` payment status, orders, refunds, webhook log
 6. `server/migrations/0006_moderation.sql` owner verification, spam removal, notification outbox
 7. `server/migrations/0007_owner.sql` gives the owner address its `owner` role, matched by email
+8. `server/migrations/0008_documents.sql` private bucket for owner-only PDFs
+9. `server/migrations/0009_reviews.sql` customer reviews, one per delivered booking
 
 Create the owner account in Supabase Auth first (Authentication, Users, Add user,
 confirm the address), then run `0007`. It raises an error and stops if the auth user
@@ -194,6 +196,11 @@ Authentication → Users; nothing else has to change.
 | `POST /api/admin/quotes/:ref/verify` | owner, marks a booking checked |
 | `POST /api/admin/quotes/:ref/delete` | owner, removes a booking as spam with a reason; `notify: false` stays silent, omitted only messages a contact that looks real |
 | `GET /api/admin/customers` | owner, every booking grouped by phone number with its totals and resolved |
+| `POST /api/admin/customers/email` | owner, emails every customer detail as a CSV file to the owner address |
+| `POST /api/admin/quotes/:ref/bill` | owner, emails the itemised bill to the customer address on the booking |
+| `GET /api/admin/reviews` | owner, every customer review |
+| `GET /api/reviews/:ref?t=<token>` | public, signed link only, after delivery |
+| `POST /api/reviews` | public, signed link only, one review per delivered booking |
 | `GET /api/admin/notifications` | owner, the customer message log |
 | `POST /api/admin/notifications/:id/retry` | owner, resends one message |
 | `GET /api/admin/jobs` | owner, every quote and every job |
@@ -238,7 +245,7 @@ Set these on Render, never in `web/`:
 
 | Variable | Where it comes from |
 |---|---|
-| `RAZORPAY_KEY_ID` | Razorpay dashboard → Account & Settings → API Keys. `rzp_test_...` while testing, `rzp_live_...` once live |
+| `RAZORPAY_KEY_ID` | Razorpay dashboard → Account & Settings → API Keys. Use the test key while testing and the live key once live |
 | `RAZORPAY_KEY_SECRET` | Shown once when the key is generated. Server only |
 | `RAZORPAY_WEBHOOK_SECRET` | A secret you type yourself when creating the webhook |
 | `ADVANCE_PERCENT` | Optional, defaults to 20 |
@@ -287,6 +294,29 @@ a **Send again** button.
 
 With both empty the messages show as `skipped` with `email_not_configured` or
 `whatsapp_not_configured`, which is what the console looks like today.
+
+## Customer CSV, bills and reviews
+
+- **Customer CSV:** the owner console has an **Email customer CSV** button. It
+  sends every stored customer detail, one row per booking, as a CSV attachment
+  to `OWNER_EMAIL` (`almathinatransportation@gmail.com`). It is on demand, not on
+  every booking, so the inbox is not flooded.
+- **Itemised bills:** **Send bill** in the bookings table emails an HTML bill
+  with a plain text fallback (freight, labour, GST, total, advance received and
+  balance on delivery). The bill is also sent automatically, once, when a job is
+  marked `delivered`.
+- **Review requests:** marking a job `delivered` sends one review request by
+  email and WhatsApp. The link is `/review?ref=<ref>&t=<token>`; the token is an
+  HMAC of the booking number with `REVIEW_SECRET`, so a booking number alone
+  cannot leave a review. A review opens only after delivery, is stored once per
+  booking and is listed on the **Reviews** tab of the console.
+
+New environment values on Render:
+
+| Variable | Value |
+|---|---|
+| `REVIEW_SECRET` | a long random string that signs review links. Without it in production no review request is sent |
+| `PUBLIC_SITE_URL` | the public site origin used inside review links, for example `https://almathina.in` |
 
 ## Help panel
 

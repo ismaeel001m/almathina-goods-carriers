@@ -8,7 +8,8 @@ import { asyncHandler, AppError } from '../middleware/errors.js';
 import { requireOwner } from '../middleware/auth.js';
 import { adminLimiter } from '../middleware/rateLimit.js';
 import { GOODS_CATEGORIES, repo } from '../repo/index.js';
-import { deliver } from '../lib/messaging.js';
+import { deliver, emailConfigured } from '../lib/messaging.js';
+import { billHtml, billText, customersCsv, reviewUrl } from '../lib/billing.js';
 import { putDocument, putMedia, readDocument, removeDocument, removeMedia } from '../lib/media.js';
 import { looksRealEmail, looksRealPhone } from '../lib/contact.js';
 import { paymentsEnabled, razorpay } from '../lib/razorpay.js';
@@ -283,6 +284,14 @@ adminRouter.patch(
     if (parsed.data.status === 'declined') {
       await repo().setQuoteStatus(ref, 'declined', ownerName(req.session?.email));
     }
+    if (parsed.data.status === 'delivered') {
+      try {
+        await sendDeliveryFollowUps(ref);
+      } catch (error) {
+        // The status change is saved. A message problem is in the notification log.
+        console.error(`Delivery follow-up failed for ${ref}:`, error);
+      }
+    }
     res.json({ shipment: updated });
   }),
 );
@@ -379,6 +388,8 @@ async function queueNotice(input: {
   email: string | null;
   subject: string;
   body: string;
+  html?: string;
+  attachments?: { filename: string; content: string }[];
 }): Promise<NotificationRow[]> {
   const targets: { channel: NotificationRow['channel']; to: string }[] = [];
   if (input.phone) targets.push({ channel: 'whatsapp', to: input.phone });
@@ -399,7 +410,7 @@ async function queueNotice(input: {
       sentAt: null,
     };
     await repo().createNotification(row);
-    const result = await deliver(row);
+    const result = await deliver(row, { html: input.html, attachments: input.attachments });
     const updated = await repo().updateNotification(row.id, {
       status: result.status,
       error: result.error,
@@ -409,6 +420,132 @@ async function queueNotice(input: {
   }
   return queued;
 }
+
+/**
+ * Sends the itemised bill to the customer and asks for a review after delivery.
+ * Runs once per booking: a second delivery of the same notice is skipped.
+ */
+async function sendDeliveryFollowUps(ref: string): Promise<void> {
+  const quote = await repo().findQuote(ref);
+  if (!quote || quote.status === 'spam') return;
+  const profile = (await repo().business()).profile;
+  const vehicle = await repo().vehicleById(quote.vehicleId);
+  const vehicleClass = vehicle?.class ?? null;
+  const existing = await repo().notificationsForRef(ref);
+
+  if (quote.email && !existing.some((row) => row.subject.startsWith(`Bill for booking ${ref}`))) {
+    await queueNotice({
+      ref,
+      phone: null,
+      email: quote.email,
+      subject: `Bill for booking ${ref} - ${profile.englishName}`,
+      body: billText(quote, profile, vehicleClass),
+      html: billHtml(quote, profile, vehicleClass),
+    });
+  }
+
+  const link = reviewUrl(ref);
+  if (link && !existing.some((row) => row.subject.startsWith(`Review request for booking ${ref}`))) {
+    await queueNotice({
+      ref,
+      phone: quote.phone,
+      email: quote.email,
+      subject: `Review request for booking ${ref}`,
+      body:
+        `Thank you for choosing ${profile.englishName}. How was your move?\n` +
+        `Your feedback helps us improve. Leave a review here: ${link}\n` +
+        `உங்கள் சேவை அனுபவத்தை இங்கே பதிவு செய்யுங்கள்: ${link}`,
+    });
+  }
+}
+
+adminRouter.post(
+  '/admin/customers/email',
+  requireOwner,
+  asyncHandler(async (_req, res) => {
+    if (!emailConfigured) {
+      throw new AppError(
+        503,
+        'email_not_configured',
+        'Email is not configured on the server. Set RESEND_API_KEY and MAIL_FROM.',
+      );
+    }
+    const quotes = await repo().listQuotes();
+    const csv = customersCsv(quotes);
+    const now = new Date().toISOString();
+    const row: NotificationRow = {
+      id: id('ntf'),
+      ref: null,
+      channel: 'email',
+      to: env.ownerEmail,
+      subject: `Customer details CSV (${quotes.length} bookings)`,
+      body: `CSV file with every customer detail. ${quotes.length} bookings.`,
+      status: 'queued',
+      error: null,
+      createdAt: now,
+      sentAt: null,
+    };
+    await repo().createNotification(row);
+    const result = await deliver(row, {
+      attachments: [
+        {
+          filename: `almathina-customers-${now.slice(0, 10)}.csv`,
+          content: Buffer.from(csv, 'utf8').toString('base64'),
+        },
+      ],
+    });
+    const updated = await repo().updateNotification(row.id, {
+      status: result.status,
+      error: result.error,
+      sentAt: result.status === 'sent' ? new Date().toISOString() : null,
+    });
+    if (result.status !== 'sent') {
+      throw new AppError(502, 'email_failed', `The CSV could not be emailed (${result.error ?? 'unknown error'}).`);
+    }
+    res.json({ sent: true, to: env.ownerEmail, rows: quotes.length, notification: updated });
+  }),
+);
+
+adminRouter.post(
+  '/admin/quotes/:ref/bill',
+  requireOwner,
+  asyncHandler(async (req, res) => {
+    const ref = String(req.params.ref ?? '').toUpperCase().slice(0, 20);
+    const quote = await repo().findQuote(ref);
+    if (!quote) throw new AppError(404, 'quote_not_found', 'No booking with that reference.');
+    if (quote.status === 'spam') throw new AppError(409, 'quote_removed', 'That booking was removed as spam.');
+    if (!quote.email) throw new AppError(409, 'no_email', 'This booking has no email address.');
+    const profile = (await repo().business()).profile;
+    const vehicle = await repo().vehicleById(quote.vehicleId);
+    const notifications = await queueNotice({
+      ref,
+      phone: null,
+      email: quote.email,
+      subject: `Bill for booking ${ref} - ${profile.englishName}`,
+      body: billText(quote, profile, vehicle?.class ?? null),
+      html: billHtml(quote, profile, vehicle?.class ?? null),
+    });
+    const sent = notifications.find((row) => row.status === 'sent');
+    if (!sent) {
+      const failed = notifications[0];
+      const reason =
+        failed?.error === 'email_not_configured'
+          ? 'Email is not configured on the server. Set RESEND_API_KEY and MAIL_FROM.'
+          : `The bill could not be sent (${failed?.error ?? 'unknown error'}).`;
+      throw new AppError(502, 'email_failed', reason);
+    }
+    res.json({ sent: true, to: quote.email, notifications });
+  }),
+);
+
+adminRouter.get(
+  '/admin/reviews',
+  requireOwner,
+  asyncHandler(async (_req, res) => {
+    res.set('Cache-Control', 'no-store');
+    res.json({ reviews: await repo().listReviews() });
+  }),
+);
 
 const deleteSchema = z.object({
   reason: text(200).min(3),

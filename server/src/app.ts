@@ -10,6 +10,7 @@ import { publicRouter } from './routes/public.js';
 import { quoteRouter } from './routes/quotes.js';
 import { adminRouter } from './routes/admin.js';
 import { paymentsRouter, razorpayWebhook } from './routes/payments.js';
+import { reviewsRouter } from './routes/reviews.js';
 import { adapterName } from './repo/index.js';
 
 export function createApp() {
@@ -71,6 +72,7 @@ export function createApp() {
   app.use('/api', publicRouter);
   app.use('/api', quoteRouter);
   app.use('/api', paymentsRouter);
+  app.use('/api', reviewsRouter);
   app.use('/api', adminRouter);
 
   // Uploads keep a /media/<name> URL whether the bytes sit in Supabase storage or

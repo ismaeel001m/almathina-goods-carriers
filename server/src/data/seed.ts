@@ -5,6 +5,7 @@ import type {
   MediaRow,
   NotificationRow,
   Quote,
+  ReviewRow,
   RateCard,
   ServiceRow,
   Shipment,
@@ -24,6 +25,7 @@ export interface Db {
   /** Raw payment webhook ids, so a redelivered event cannot be applied twice. */
   paymentEvents: { id: string; type: string; payload: unknown; createdAt: string }[];
   notifications: NotificationRow[];
+  reviews: ReviewRow[];
 }
 
 const now = new Date();
@@ -342,5 +344,6 @@ export function createSeed(): Db {
     audit: [],
     paymentEvents: [],
     notifications: [],
+    reviews: [],
   };
 }

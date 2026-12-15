@@ -136,6 +136,15 @@ export interface NotificationRow {
   sentAt: string | null;
 }
 
+export interface ReviewRow {
+  id: string;
+  ref: string;
+  rating: number;
+  comment: string;
+  customerName: string;
+  createdAt: string;
+}
+
 export type ShipmentStatus = 'booked' | 'loading' | 'in_transit' | 'delivered' | 'declined';
 
 export type PaymentStatus = 'unpaid' | 'created' | 'paid' | 'failed' | 'refunded';
@@ -264,7 +273,12 @@ export interface Repo {
   recordPaymentEvent(eventId: string, type: string, payload: unknown): Promise<boolean>;
   createNotification(row: NotificationRow): Promise<NotificationRow>;
   listNotifications(limit: number): Promise<NotificationRow[]>;
+  notificationsForRef(ref: string): Promise<NotificationRow[]>;
   updateNotification(id: string, patch: Partial<NotificationRow>): Promise<NotificationRow | null>;
+  /** False when this booking already has a review. */
+  createReview(review: ReviewRow): Promise<boolean>;
+  findReviewByRef(ref: string): Promise<ReviewRow | null>;
+  listReviews(): Promise<ReviewRow[]>;
   updateProfile(patch: Partial<BusinessProfile>, changedBy: string): Promise<BusinessProfile>;
   updateRate(rateClass: string, patch: Partial<RateCard>, changedBy: string): Promise<RateCard | null>;
   updateService(slug: string, patch: Partial<ServiceRow>, changedBy: string): Promise<ServiceRow | null>;

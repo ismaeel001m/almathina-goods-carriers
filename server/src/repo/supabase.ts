@@ -11,6 +11,7 @@ import type {
   QuoteStatus,
   RateCard,
   Repo,
+  ReviewRow,
   ServiceRow,
   Shipment,
   ShipmentEvent,
@@ -19,6 +20,17 @@ import type {
 } from './types.js';
 
 type Row = Record<string, unknown>;
+
+function toReview(row: Row): ReviewRow {
+  return {
+    id: text(row.id),
+    ref: text(row.ref),
+    rating: num(row.rating),
+    comment: text(row.comment),
+    customerName: text(row.customer_name),
+    createdAt: text(row.created_at),
+  };
+}
 
 const text = (value: unknown, fallback = ''): string =>
   typeof value === 'string' ? value : fallback;
@@ -620,6 +632,59 @@ export function createSupabaseRepo(): Repo {
         createdAt: text(row.created_at),
         sentAt: nullableText(row.sent_at),
       }));
+    },
+
+    async notificationsForRef(ref: string): Promise<NotificationRow[]> {
+      const { data, error } = await client
+        .from('notifications')
+        .select('*')
+        .eq('ref', ref)
+        .order('created_at', { ascending: false });
+      if (error) throw new Error(error.message);
+      return ((data ?? []) as Row[]).map((row) => ({
+        id: text(row.id),
+        ref: nullableText(row.ref),
+        channel: text(row.channel, 'email') as NotificationRow['channel'],
+        to: text(row.recipient),
+        subject: text(row.subject),
+        body: text(row.body),
+        status: text(row.status, 'queued') as NotificationRow['status'],
+        error: nullableText(row.error),
+        createdAt: text(row.created_at),
+        sentAt: nullableText(row.sent_at),
+      }));
+    },
+
+    async createReview(review: ReviewRow): Promise<boolean> {
+      const { error } = await client.from('reviews').insert({
+        id: review.id,
+        ref: review.ref,
+        rating: review.rating,
+        comment: review.comment,
+        customer_name: review.customerName,
+        created_at: review.createdAt,
+      });
+      if (error) {
+        // 23505 means this booking already has a review.
+        if (error.code === '23505') return false;
+        throw new Error(error.message);
+      }
+      return true;
+    },
+
+    async findReviewByRef(ref: string): Promise<ReviewRow | null> {
+      const { data, error } = await client.from('reviews').select('*').eq('ref', ref).maybeSingle();
+      if (error) throw new Error(error.message);
+      return data ? toReview(data as Row) : null;
+    },
+
+    async listReviews(): Promise<ReviewRow[]> {
+      const { data, error } = await client
+        .from('reviews')
+        .select('*')
+        .order('created_at', { ascending: false });
+      if (error) throw new Error(error.message);
+      return ((data ?? []) as Row[]).map(toReview);
     },
 
     async updateNotification(id: string, patch: Partial<NotificationRow>): Promise<NotificationRow | null> {

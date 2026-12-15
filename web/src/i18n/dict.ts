@@ -531,6 +531,56 @@ export const dict = {
     en: 'Until WhatsApp and email are configured, messages wait here unsent instead of vanishing.',
   },
 
+  'review.title': { ta: 'உங்கள் அனுபவம் எப்படி இருந்தது?', en: 'How was your move?' },
+  'review.sub': {
+    ta: 'உங்கள் கருத்து மற்றவர்களுக்கு உதவும். ஒரு நட்சத்திரம் முதல் ஐந்து நட்சத்திரம் வரை தேர்வு செய்யுங்கள்.',
+    en: 'Your feedback helps other customers. Pick a rating from one to five stars.',
+  },
+  'review.ref': { ta: 'முன்பதிவு எண்', en: 'Booking number' },
+  'review.rating': { ta: 'மதிப்பீடு', en: 'Rating' },
+  'review.star': { ta: 'நட்சத்திரம்', en: 'star' },
+  'review.comment': { ta: 'உங்கள் கருத்து', en: 'Your comment' },
+  'review.commentPlaceholder': {
+    ta: 'வாகனம், நேரம், ஓட்டுநர், பேக்கிங் பற்றி சொல்லுங்கள்.',
+    en: 'Tell us about the vehicle, timing, driver or packing.',
+  },
+  'review.name': { ta: 'உங்கள் பெயர்', en: 'Your name' },
+  'review.nameOptional': { ta: 'விருப்பமானது', en: 'Optional' },
+  'review.submit': { ta: 'கருத்தை அனுப்பு', en: 'Send review' },
+  'review.submitting': { ta: 'அனுப்புகிறது', en: 'Sending' },
+  'review.thanksTitle': { ta: 'கருத்துக்கு நன்றி.', en: 'Thank you for your review.' },
+  'review.thanksBody': {
+    ta: 'உங்கள் கருத்து எங்களுக்குக் கிடைத்தது.',
+    en: 'We received your feedback.',
+  },
+  'review.already': { ta: 'இந்த முன்பதிவுக்கு ஏற்கனவே கருத்து அளிக்கப்பட்டது.', en: 'A review was already left for this booking.' },
+  'review.notDelivered': {
+    ta: 'சரக்கு ஒப்படைக்கப்பட்ட பிறகு மட்டுமே கருத்து அளிக்க முடியும்.',
+    en: 'You can leave a review after the delivery is complete.',
+  },
+  'review.invalidLink': {
+    ta: 'இந்த கருத்து இணைப்பு சரியில்லை. நாங்கள் அனுப்பிய வாட்ஸ்அப் அல்லது மின்னஞ்சல் இணைப்பைப் பயன்படுத்துங்கள்.',
+    en: 'This review link is not valid. Use the WhatsApp or email link we sent you.',
+  },
+  'review.notFound': { ta: 'இந்த எண்ணில் முன்பதிவு இல்லை.', en: 'No booking with that number.' },
+  'review.pickRating': { ta: 'முதலில் நட்சத்திரங்களைத் தேர்வு செய்யுங்கள்.', en: 'Pick a star rating first.' },
+  'review.backHome': { ta: 'முகப்புப் பக்கத்திற்கு', en: 'Back to home' },
+
+  'admin.tabs.reviews': { ta: 'கருத்துகள்', en: 'Reviews' },
+  'admin.reviews.note': {
+    ta: 'சரக்கு ஒப்படைக்கப்பட்ட பிறகு வாடிக்கையாளர் மின்னஞ்சல் அல்லது வாட்ஸ்அப் இணைப்பு வழியாக அனுப்பும் கருத்துகள்.',
+    en: 'Reviews customers leave from the email or WhatsApp link sent after delivery.',
+  },
+  'admin.reviews.empty': { ta: 'இன்னும் கருத்து இல்லை.', en: 'No reviews yet.' },
+  'admin.reviews.rating': { ta: 'மதிப்பீடு', en: 'Rating' },
+  'admin.emailCsv': { ta: 'வாடிக்கையாளர் CSV அனுப்பு', en: 'Email customer CSV' },
+  'admin.csvSent': {
+    ta: 'வாடிக்கையாளர் விவரங்களின் CSV உங்கள் மின்னஞ்சலுக்கு அனுப்பப்பட்டது.',
+    en: 'The customer details CSV was emailed to you.',
+  },
+  'admin.bill': { ta: 'பில் அனுப்பு', en: 'Send bill' },
+  'admin.billSent': { ta: 'பில் வாடிக்கையாளரின் மின்னஞ்சலுக்கு அனுப்பப்பட்டது.', en: 'The bill was emailed to the customer.' },
+
   'assistant.open': { ta: 'உதவி', en: 'Help' },
   'assistant.title': { ta: 'உதவி உரையாடல்', en: 'Help desk' },
   'assistant.intro': {

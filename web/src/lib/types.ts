@@ -282,6 +282,22 @@ export interface NotificationRow {
   sentAt: string | null;
 }
 
+export interface ReviewRow {
+  id: string;
+  ref: string;
+  rating: number;
+  comment: string;
+  customerName: string;
+  createdAt: string;
+}
+
+export interface ReviewInfo {
+  ref: string;
+  canReview: boolean;
+  alreadyReviewed: boolean;
+  review: ReviewRow | null;
+}
+
 export interface MeResponse {
   signedIn: boolean;
   role: 'owner' | 'staff' | 'customer' | null;

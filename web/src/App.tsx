@@ -14,6 +14,7 @@ import { ContactPage } from './pages/Contact';
 import { NotFound } from './pages/NotFound';
 import { LegalRoute } from './pages/legal/LegalRoute';
 import { RestrictedGoodsPage } from './pages/legal/RestrictedGoods';
+import { ReviewPage } from './pages/Review';
 import { BusinessConsole } from './pages/admin/Business';
 
 function ScrollToTop() {
@@ -45,6 +46,7 @@ export default function App() {
           <Route path="grievance" element={<LegalRoute slug="grievance" />} />
           <Route path="cookies" element={<LegalRoute slug="cookies" />} />
           <Route path="restricted-goods" element={<RestrictedGoodsPage />} />
+          <Route path="review" element={<ReviewPage />} />
           <Route path="admin/business" element={<BusinessConsole />} />
           <Route path="*" element={<NotFound />} />
         </Route>

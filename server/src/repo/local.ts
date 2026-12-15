@@ -12,6 +12,7 @@ import type {
   Quote,
   RateCard,
   Repo,
+  ReviewRow,
   ServiceRow,
   QuoteStatus,
   Shipment,
@@ -47,6 +48,7 @@ function read(): Db {
     audit: parsed.audit ?? [],
     paymentEvents: parsed.paymentEvents ?? [],
     notifications: parsed.notifications ?? [],
+    reviews: parsed.reviews ?? [],
   };
 }
 
@@ -177,6 +179,31 @@ export function createLocalRepo(): Repo {
         .notifications.slice()
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
         .slice(0, limit);
+    },
+
+    async notificationsForRef(ref: string): Promise<NotificationRow[]> {
+      return read()
+        .notifications.filter((row) => row.ref === ref)
+        .slice()
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    },
+
+    async createReview(review: ReviewRow): Promise<boolean> {
+      const db = read();
+      if (db.reviews.some((row) => row.ref === review.ref)) return false;
+      db.reviews.push(review);
+      write(db);
+      return true;
+    },
+
+    async findReviewByRef(ref: string): Promise<ReviewRow | null> {
+      return read().reviews.find((row) => row.ref === ref) ?? null;
+    },
+
+    async listReviews(): Promise<ReviewRow[]> {
+      return read()
+        .reviews.slice()
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     },
 
     async updateNotification(id: string, patch: Partial<NotificationRow>): Promise<NotificationRow | null> {
