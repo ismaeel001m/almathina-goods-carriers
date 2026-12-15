@@ -13,7 +13,7 @@ export function ContactPage() {
   return (
     <div className="container-page py-14">
       <Reveal>
-        <SectionHeading eyebrow="Contact" title={t('contact.title')} sub={t('contact.sub')} />
+        <SectionHeading as="h1" eyebrow="Contact" title={t('contact.title')} sub={t('contact.sub')} />
       </Reveal>
 
       <div className="mt-10 grid gap-4 sm:grid-cols-2">
@@ -27,14 +27,14 @@ export function ContactPage() {
                 {formatPhone(phone)}
               </a>
               <div className="mt-4 flex flex-wrap gap-2">
-                <a href={phoneHref(phone)} className="inline-flex items-center gap-1.5 rounded-btn border border-bone/20 px-3 py-1.5 text-[12.5px] text-bone hover:border-gold/60">
+                <a href={phoneHref(phone)} className="inline-flex items-center gap-1.5 rounded-btn border border-stone px-3 py-1.5 text-[12.5px] text-bone hover:border-gold/60">
                   <Phone size={13} strokeWidth={1.6} aria-hidden="true" /> {t('common.call')}
                 </a>
                 <a
                   href={whatsappHref(phone, 'Enquiry from the Almathina website')}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-btn border border-bone/20 px-3 py-1.5 text-[12.5px] text-bone hover:border-gold/60"
+                  className="inline-flex items-center gap-1.5 rounded-btn border border-stone px-3 py-1.5 text-[12.5px] text-bone hover:border-gold/60"
                 >
                   <MessageCircle size={13} strokeWidth={1.6} aria-hidden="true" /> {t('common.whatsapp')}
                 </a>
@@ -58,7 +58,7 @@ export function ContactPage() {
                 Google Maps
               </a>
             ) : null}
-            <p className="mt-4 border-t border-bone/10 pt-3 text-[12.5px] text-slate">
+            <p className="mt-4 border-t border-stone pt-3 text-[12.5px] text-slate">
               {pick(profile.hoursTa, profile.hoursEn)}
             </p>
           </div>

@@ -20,7 +20,7 @@ export function ServicesPage() {
   return (
     <div className="container-page py-14">
       <Reveal>
-        <SectionHeading eyebrow="Services" title={t('services.title')} sub={t('services.sub')} />
+        <SectionHeading as="h1" eyebrow="Services" title={t('services.title')} sub={t('services.sub')} />
       </Reveal>
 
       <div className="mt-10 grid gap-4 sm:grid-cols-2">
@@ -28,7 +28,7 @@ export function ServicesPage() {
           <Reveal key={service.slug} delay={index * 40}>
             <Link
               to={`/services/${service.slug}`}
-              className="group flex h-full flex-col rounded-card border border-bone/10 bg-ink-2 p-6 transition-colors hover:border-gold/40"
+              className="group flex h-full flex-col rounded-card border border-stone bg-ink-2 p-6 transition-colors hover:border-gold/40"
             >
               <div className="flex items-start justify-between gap-3">
                 <h2 className="text-[18px] text-bone">{service.title}</h2>

@@ -18,7 +18,7 @@ export function Footer({ profile }: { profile: BusinessProfile }) {
   const year = new Date().getFullYear();
 
   return (
-    <footer className="border-t border-bone/10 bg-ink-2">
+    <footer className="border-t border-stone bg-ink-2">
       <div className="container-page grid gap-10 py-14 md:grid-cols-12">
         <div className="md:col-span-4">
           <p className="font-display text-lg text-bone">{pick(profile.tamilName, profile.englishName)}</p>
@@ -89,7 +89,7 @@ export function Footer({ profile }: { profile: BusinessProfile }) {
         </div>
       </div>
 
-      <div className="border-t border-bone/10">
+      <div className="border-t border-stone">
         <div className="container-page flex flex-col gap-2 py-5 text-[12px] text-slate sm:flex-row sm:items-center sm:justify-between">
           <p>
             {profile.legalEntityName ?? profile.englishName} · {pick(profile.proprietorTa, profile.proprietorEn)}

@@ -100,7 +100,7 @@ export function TrackPage() {
               <p className="font-mono text-[17px] tracking-[0.06em] text-gold-soft">{result.ref}</p>
               <span
                 className={`rounded-btn border px-2.5 py-1 text-[12px] ${
-                  declined ? 'border-signal-red/50 text-signal-red' : 'border-bone/20 text-bone/85'
+                  declined ? 'border-signal-red/50 text-signal-red' : 'border-stone text-bone/85'
                 }`}
               >
                 {t(`track.status.${result.status}` as 'track.status.booked')}

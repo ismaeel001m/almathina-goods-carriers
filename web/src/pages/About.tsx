@@ -28,7 +28,7 @@ export function AboutPage() {
   return (
     <div className="container-page py-14">
       <Reveal>
-        <SectionHeading eyebrow="About" title={t('about.title')} />
+        <SectionHeading as="h1" eyebrow="About" title={t('about.title')} />
       </Reveal>
 
       <div className="mt-10 grid gap-10 lg:grid-cols-[1.1fr_0.9fr]">
@@ -40,7 +40,7 @@ export function AboutPage() {
           ))}
 
           <Reveal>
-            <dl className="mt-8 grid gap-5 border-t border-bone/10 pt-6 sm:grid-cols-2">
+            <dl className="mt-8 grid gap-5 border-t border-stone pt-6 sm:grid-cols-2">
               <div>
                 <dt className="font-mono text-[10.5px] uppercase tracking-[0.14em] text-slate">{t('about.owner')}</dt>
                 <dd className="mt-1 text-bone">{pick(profile.proprietorTa, profile.proprietorEn)}</dd>
@@ -68,7 +68,7 @@ export function AboutPage() {
         <Reveal delay={80}>
           <div className="card p-5">
             <TruckArt className="w-full" />
-            <p className="mt-3 border-t border-bone/10 pt-3 text-[12.5px] leading-relaxed text-slate">
+            <p className="mt-3 border-t border-stone pt-3 text-[12.5px] leading-relaxed text-slate">
               {pick(
                 'படங்கள் உங்கள் சொந்த வாகனங்களின் புகைப்படங்களாக பின்னர் மாற்றப்படும்.',
                 'These placeholders are replaced with photographs of your own vehicles once the owner uploads them.',

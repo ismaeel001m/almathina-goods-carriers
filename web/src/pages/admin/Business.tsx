@@ -186,7 +186,7 @@ export function BusinessConsole() {
             type="button"
             onClick={() => setTab(item.id)}
             className={`rounded-btn border px-3 py-1.5 text-[12.5px] transition-colors ${
-              tab === item.id ? 'border-gold/60 bg-gold/10 text-bone' : 'border-bone/15 text-slate hover:text-bone'
+              tab === item.id ? 'border-gold/60 bg-gold/10 text-bone' : 'border-stone text-slate hover:text-bone'
             }`}
           >
             {t(item.key)}
@@ -353,7 +353,7 @@ export function BusinessConsole() {
         {quotes.length === 0 ? (
           <p className="mt-2 text-[13px] text-slate">{t('admin.noQuotes')}</p>
         ) : (
-          <div className="mt-3 overflow-x-auto rounded-card border border-bone/10">
+          <div className="mt-3 overflow-x-auto rounded-card border border-stone">
             <table className="w-full min-w-[720px] text-left text-[13px]">
               <thead className="bg-ink-2 text-[10.5px] uppercase tracking-[0.1em] text-slate">
                 <tr>
@@ -369,7 +369,7 @@ export function BusinessConsole() {
                   <th className="px-3 py-2.5 font-medium">Control</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-bone/[0.07]">
+              <tbody className="divide-y divide-stone">
                 {quotes.map((quote) => (
                   <tr key={quote.id} className={quote.status === 'spam' ? 'opacity-50' : undefined}>
                     <td className="px-3 py-2 font-mono text-gold-soft">{quote.ref}</td>
@@ -495,7 +495,7 @@ function CustomersTab() {
       {rows.length === 0 ? (
         <p className="text-[13px] text-slate">{t('admin.customers.empty')}</p>
       ) : (
-        <div className="overflow-x-auto rounded-card border border-bone/10">
+        <div className="overflow-x-auto rounded-card border border-stone">
           <table className="w-full min-w-[860px] text-left text-[13px]">
             <thead className="bg-ink-2 text-[10.5px] uppercase tracking-[0.1em] text-slate">
               <tr>
@@ -509,7 +509,7 @@ function CustomersTab() {
                 <th className="px-3 py-2.5 text-right font-medium" />
               </tr>
             </thead>
-            <tbody className="divide-y divide-bone/[0.07]">
+            <tbody className="divide-y divide-stone">
               {rows.map((customer) => (
                 <Fragment key={customer.phone}>
                   <tr
@@ -645,7 +645,7 @@ function MessagesPanel() {
   if (rows.length === 0) return <p className="mt-2 text-[13px] text-slate">{t('admin.noMessages')}</p>;
 
   return (
-    <div className="mt-3 overflow-x-auto rounded-card border border-bone/10">
+    <div className="mt-3 overflow-x-auto rounded-card border border-stone">
       <table className="w-full min-w-[640px] text-left text-[13px]">
         <thead className="bg-ink-2 text-[10.5px] uppercase tracking-[0.1em] text-slate">
           <tr>
@@ -657,7 +657,7 @@ function MessagesPanel() {
             <th className="px-3 py-2.5 font-medium">Control</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-bone/[0.07]">
+        <tbody className="divide-y divide-stone">
           {rows.map((row) => (
             <tr key={row.id}>
               <td className="px-3 py-2 text-bone/90">{row.channel === 'whatsapp' ? 'WhatsApp' : 'Email'}</td>
@@ -870,7 +870,7 @@ function FleetTab({
                   })
                 }
                 className={`rounded-btn border px-2.5 py-1 text-[12px] ${
-                  active ? 'border-gold/60 bg-gold/10 text-bone' : 'border-bone/15 text-slate'
+                  active ? 'border-gold/60 bg-gold/10 text-bone' : 'border-stone text-slate'
                 }`}
               >
                 {category}
@@ -891,7 +891,7 @@ function FleetTab({
       </div>
 
       <p className="text-[12px] leading-relaxed text-slate">{t('admin.photoNote')}</p>
-      <div className="overflow-x-auto rounded-card border border-bone/10">
+      <div className="overflow-x-auto rounded-card border border-stone">
         <table className="w-full min-w-[900px] text-left text-[13px]">
           <thead className="bg-ink-2 text-[10.5px] uppercase tracking-[0.1em] text-slate">
             <tr>
@@ -906,7 +906,7 @@ function FleetTab({
               <th className="px-3 py-2.5 text-right font-medium">Actions</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-bone/[0.07]">
+          <tbody className="divide-y divide-stone">
             {vehicles.map((vehicle) => (
               <tr key={vehicle.id}>
                 <td className="px-3 py-2">
@@ -915,11 +915,11 @@ function FleetTab({
                       <img
                         src={vehicle.photoUrl}
                         alt={`${vehicle.class} ${vehicle.plate}`}
-                        className="h-12 w-16 rounded-btn border border-bone/10 object-cover"
+                        className="h-12 w-16 rounded-btn border border-stone object-cover"
                         loading="lazy"
                       />
                     ) : (
-                      <span className="flex h-12 w-16 items-center justify-center rounded-btn border border-dashed border-bone/20 text-center text-[10px] leading-tight text-slate">
+                      <span className="flex h-12 w-16 items-center justify-center rounded-btn border border-dashed border-stone text-center text-[10px] leading-tight text-slate">
                         {t('admin.noPhoto')}
                       </span>
                     )}
@@ -1088,7 +1088,7 @@ function JobsTab() {
         ) : (
           <ul className="mt-4 space-y-2">
             {pending.map((quote) => (
-              <li key={quote.ref} className="rounded-btn border border-bone/10 bg-ink p-3">
+              <li key={quote.ref} className="rounded-btn border border-stone bg-ink p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="min-w-0">
                     <p className="font-mono text-[12.5px] text-gold-soft">{quote.ref}</p>
@@ -1117,7 +1117,7 @@ function JobsTab() {
                 </div>
 
                 {draft?.ref === quote.ref ? (
-                  <div className="mt-3 grid gap-3 border-t border-bone/10 pt-3 sm:grid-cols-3">
+                  <div className="mt-3 grid gap-3 border-t border-stone pt-3 sm:grid-cols-3">
                     <Field label={t('admin.jobs.vehicle')}>
                       <select
                         value={draft.vehicleId}
@@ -1174,7 +1174,7 @@ function JobsTab() {
         ) : (
           <ul className="mt-3 space-y-3">
             {active.map((job) => (
-              <li key={job.ref} className="rounded-card border border-bone/10 bg-ink-2 p-4">
+              <li key={job.ref} className="rounded-card border border-stone bg-ink-2 p-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <p className="font-mono text-[13px] text-gold-soft">{job.ref}</p>
@@ -1183,12 +1183,12 @@ function JobsTab() {
                     </p>
                     <p className="mt-1 text-[12px] text-slate">{shortDate(job.scheduledFor)}</p>
                   </div>
-                  <span className="rounded-btn border border-bone/20 px-2.5 py-1 text-[11.5px] text-bone/85">
+                  <span className="rounded-btn border border-stone px-2.5 py-1 text-[11.5px] text-bone/85">
                     {t(`track.status.${job.status}` as 'track.status.booked')}
                   </span>
                 </div>
 
-                <div className="mt-3 flex flex-wrap gap-1.5 border-t border-bone/10 pt-3">
+                <div className="mt-3 flex flex-wrap gap-1.5 border-t border-stone pt-3">
                   {(['booked', 'loading', 'in_transit', 'delivered'] as ShipmentStatus[]).map((status) => {
                     const current = job.status === status;
                     return (
@@ -1198,7 +1198,7 @@ function JobsTab() {
                         disabled={working === job.ref || current}
                         onClick={() => void move(job.ref, status)}
                         className={`rounded-btn border px-2.5 py-1 text-[11.5px] transition-colors ${
-                          current ? 'border-gold/60 bg-gold/10 text-bone' : 'border-bone/15 text-slate hover:text-bone'
+                          current ? 'border-gold/60 bg-gold/10 text-bone' : 'border-stone text-slate hover:text-bone'
                         }`}
                       >
                         {t(`track.status.${status}` as 'track.status.booked')}
@@ -1215,7 +1215,7 @@ function JobsTab() {
                   </button>
                 </div>
 
-                <div className="mt-3 border-t border-bone/10 pt-2.5">
+                <div className="mt-3 border-t border-stone pt-2.5">
                   <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-slate">{t('admin.jobs.history')}</p>
                   <ol className="mt-1.5 space-y-1">
                     {job.events.map((event, index) => (
@@ -1241,7 +1241,7 @@ function JobsTab() {
         ) : (
           <ul className="mt-3 space-y-1.5">
             {closed.map((job) => (
-              <li key={job.ref} className="flex flex-wrap items-center justify-between gap-2 rounded-btn border border-bone/10 px-3 py-2 text-[12.5px]">
+              <li key={job.ref} className="flex flex-wrap items-center justify-between gap-2 rounded-btn border border-stone px-3 py-2 text-[12.5px]">
                 <span className="font-mono text-slate">{job.ref}</span>
                 <span className="text-bone/80">
                   {job.pickupCity || '—'} → {job.dropCity}
@@ -1330,7 +1330,7 @@ function RatesTab({
   );
 
   return (
-    <div className="overflow-x-auto rounded-card border border-bone/10">
+    <div className="overflow-x-auto rounded-card border border-stone">
       <table className="w-full min-w-[640px] text-left text-[13px]">
         <thead className="bg-ink-2 text-[10.5px] uppercase tracking-[0.1em] text-slate">
           <tr>
@@ -1341,7 +1341,7 @@ function RatesTab({
             <th className="px-3 py-2.5 text-right font-medium" />
           </tr>
         </thead>
-        <tbody className="divide-y divide-bone/[0.07]">
+        <tbody className="divide-y divide-stone">
           {rates.map((rate) => (
             <tr key={rate.rateClass}>
               <td className="px-3 py-2 text-bone/90">{rate.rateClass}</td>
@@ -1424,9 +1424,9 @@ function MediaTab({
             if (file) onUpload(file);
             event.target.value = '';
           }}
-          className="mt-3 block w-full max-w-md text-[12.5px] text-slate file:mr-3 file:rounded-btn file:border file:border-bone/20 file:bg-ink file:px-3 file:py-1.5 file:text-[12.5px] file:text-bone"
+          className="mt-3 block w-full max-w-md text-[12.5px] text-slate file:mr-3 file:rounded-btn file:border file:border-stone file:bg-ink file:px-3 file:py-1.5 file:text-[12.5px] file:text-bone"
         />
-        <div className="mt-4 flex flex-wrap items-end gap-2 border-t border-bone/10 pt-4">
+        <div className="mt-4 flex flex-wrap items-end gap-2 border-t border-stone pt-4">
           <Field label="YouTube or Instagram URL">
             <input value={embed} onChange={(event) => setEmbed(event.target.value)} className="field min-w-[260px]" placeholder="https://youtu.be/..." />
           </Field>

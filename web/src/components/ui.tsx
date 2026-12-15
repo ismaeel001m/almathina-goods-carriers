@@ -1,13 +1,13 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 
 export const btnPrimary =
-  'inline-flex items-center justify-center gap-2 rounded-btn bg-gold px-5 py-3 text-[15px] font-medium text-ink transition-colors duration-200 hover:bg-gold-soft disabled:cursor-not-allowed disabled:opacity-50';
+  'inline-flex items-center justify-center gap-2 rounded-btn bg-bone px-5 py-3 text-[15px] font-medium text-ink transition-colors duration-200 hover:bg-ink-hover disabled:cursor-not-allowed disabled:opacity-50';
 
 export const btnGhost =
-  'inline-flex items-center justify-center gap-2 rounded-btn border border-bone/20 px-5 py-3 text-[15px] font-medium text-bone transition-colors duration-200 hover:border-gold/60 hover:text-gold-soft';
+  'inline-flex items-center justify-center gap-2 rounded-btn border border-stone bg-ink-2 px-5 py-3 text-[15px] font-medium text-bone transition-colors duration-200 hover:border-gold hover:text-gold-soft';
 
 export const btnSmall =
-  'inline-flex items-center justify-center gap-1.5 rounded-btn border border-bone/20 px-3 py-1.5 text-[13px] font-medium text-bone transition-colors hover:border-gold/60';
+  'inline-flex items-center justify-center gap-1.5 rounded-btn border border-stone bg-ink-2 px-3 py-1.5 text-[13px] font-medium text-bone transition-colors hover:border-gold';
 
 export function Reveal({
   children,
@@ -60,18 +60,20 @@ export function SectionHeading({
   title,
   sub,
   align = 'left',
+  as: Heading = 'h2',
 }: {
   eyebrow?: string;
   title: string;
   sub?: string;
   align?: 'left' | 'center';
+  as?: 'h1' | 'h2';
 }) {
   return (
     <div className={align === 'center' ? 'mx-auto max-w-2xl text-center' : 'max-w-2xl'}>
       {eyebrow ? (
         <p className="mb-3 font-mono text-[11px] uppercase tracking-[0.18em] text-gold">{eyebrow}</p>
       ) : null}
-      <h2 className="text-3xl leading-[1.15] text-bone sm:text-[2.35rem]">{title}</h2>
+      <Heading className="text-3xl leading-[1.15] text-bone sm:text-[2.35rem]">{title}</Heading>
       {sub ? <p className="mt-3 text-[15px] leading-relaxed text-slate">{sub}</p> : null}
     </div>
   );
@@ -107,7 +109,7 @@ export function Accordion({
   items: { question: string; answer: string }[];
 }) {
   return (
-    <div className="divide-y divide-bone/10 border-y border-bone/10">
+    <div className="divide-y divide-stone border-y border-stone">
       {items.map((item) => (
         <details key={item.question} className="group py-4 [&_summary::-webkit-details-marker]:hidden">
           <summary className="flex cursor-pointer list-none items-start justify-between gap-4 text-[15px] font-medium text-bone">
@@ -128,7 +130,7 @@ export function Accordion({
 
 export function Plate({ plate }: { plate: string }) {
   return (
-    <span className="inline-flex items-center rounded-[3px] border border-bone/25 bg-ink px-2 py-0.5 font-mono text-[12px] tracking-[0.08em] text-bone/90">
+    <span className="inline-flex items-center rounded-[3px] border border-stone bg-ink px-2 py-0.5 font-mono text-[12px] tracking-[0.08em] text-bone/90">
       {plate}
     </span>
   );

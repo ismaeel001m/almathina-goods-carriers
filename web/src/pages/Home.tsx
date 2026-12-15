@@ -48,10 +48,11 @@ export function Home() {
 
   return (
     <>
-      <section className="relative overflow-hidden border-b border-bone/10">
+      <section className="relative overflow-hidden border-b border-stone">
         <Lattice />
         <div className="container-page relative grid items-center gap-10 py-14 lg:grid-cols-[1.05fr_0.95fr] lg:py-20">
           <div>
+            <span className="mb-4 block h-px w-10 bg-gold" aria-hidden="true" />
             <p className="mb-4 font-mono text-[11px] uppercase tracking-[0.2em] text-gold">
               {t('home.hero.eyebrow')}
             </p>
@@ -90,7 +91,7 @@ export function Home() {
                   className="field font-mono text-[13px]"
                   autoComplete="off"
                 />
-                <button type="submit" className="shrink-0 rounded-btn border border-bone/20 px-4 text-[13px] text-bone hover:border-gold/60">
+                <button type="submit" className="shrink-0 rounded-btn border border-stone px-4 text-[13px] text-bone hover:border-gold/60">
                   {t('home.hero.trackCta')}
                 </button>
               </div>
@@ -101,7 +102,7 @@ export function Home() {
           <div className="relative">
             <div className="pointer-events-none absolute inset-x-6 top-6 bottom-6 rounded-card bg-gold/5 blur-2xl" />
             <div className="relative card overflow-hidden">
-              <div className="flex items-center justify-between border-b border-bone/10 px-4 py-2.5">
+              <div className="flex items-center justify-between border-b border-stone px-4 py-2.5">
                 <span className="font-mono text-[10.5px] uppercase tracking-[0.18em] text-slate">
                   TN 31 · Madurai
                 </span>
@@ -143,7 +144,7 @@ export function Home() {
               <Reveal key={service.slug} delay={index * 40}>
                 <Link
                   to={`/services/${service.slug}`}
-                  className="group flex h-full flex-col rounded-card border border-bone/10 bg-ink-2 p-5 transition-colors hover:border-gold/40"
+                  className="group flex h-full flex-col rounded-card border border-stone bg-ink-2 p-5 transition-colors hover:border-gold/40"
                 >
                   <Icon size={22} strokeWidth={1.5} className="text-gold" aria-hidden="true" />
                   <p className="mt-4 font-display text-[15.5px] text-bone">{pick(service.titleTa, service.titleEn)}</p>
@@ -160,7 +161,7 @@ export function Home() {
         </div>
       </section>
 
-      <section className="border-y border-bone/10 bg-ink-2 py-16">
+      <section className="border-y border-stone bg-ink-2 py-16">
         <div className="container-page">
           <Reveal>
             <SectionHeading eyebrow="02" title={t('home.why.title')} />
@@ -192,12 +193,12 @@ export function Home() {
             <div className="card overflow-hidden">
               <table className="w-full text-left text-[13.5px]">
                 <thead>
-                  <tr className="border-b border-bone/10 text-[11px] uppercase tracking-[0.12em] text-slate">
+                  <tr className="border-b border-stone text-[11px] uppercase tracking-[0.12em] text-slate">
                     <th className="px-4 py-3 font-medium">{t('coverage.lane')}</th>
                     <th className="px-4 py-3 text-right font-medium">{t('coverage.km')}</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-bone/[0.07]">
+                <tbody className="divide-y divide-stone">
                   {[
                     ['Chennai', '462'],
                     ['Bengaluru', '435'],
@@ -218,7 +219,7 @@ export function Home() {
         </div>
       </section>
 
-      <section className="border-y border-bone/10 bg-ink-2 py-16">
+      <section className="border-y border-stone bg-ink-2 py-16">
         <div className="container-page">
           <Reveal>
             <div className="flex flex-wrap items-end justify-between gap-4">
@@ -247,12 +248,12 @@ export function Home() {
                         <p className="font-display text-[17px] text-bone">{vehicle.class}</p>
                         <p className="mt-0.5 text-[12.5px] text-slate">{vehicle.model}</p>
                       </div>
-                      <span className="rounded-[3px] border border-bone/20 px-1.5 py-0.5 font-mono text-[10.5px] text-slate">
+                      <span className="rounded-[3px] border border-stone px-1.5 py-0.5 font-mono text-[10.5px] text-slate">
                         {maskPlate(vehicle.plate)}
                       </span>
                     </div>
                     <p className="mt-4 text-[13px] leading-relaxed text-slate">{pick(vehicle.suitsTa, vehicle.suitsEn)}</p>
-                    <div className="mt-4 flex items-end justify-between border-t border-bone/10 pt-3">
+                    <div className="mt-4 flex items-end justify-between border-t border-stone pt-3">
                       <span className="text-[12.5px] text-slate">
                         {vehicle.capacityKg ? `${vehicle.capacityKg.toLocaleString('en-IN')} kg` : '—'}
                       </span>
@@ -283,7 +284,7 @@ export function Home() {
                 <img
                   src={photo.url}
                   alt={pick(photo.altTa, photo.altEn) || 'Almathina Goods Carriers vehicle'}
-                  className="h-64 w-full rounded-card border border-bone/10 object-cover"
+                  className="h-64 w-full rounded-card border border-stone object-cover"
                   loading="lazy"
                 />
               </Reveal>
@@ -301,7 +302,7 @@ export function Home() {
             <Reveal key={index} delay={position * 50} as="li">
               <div className="flex items-center gap-2">
                 <span className="font-mono text-[11px] text-gold">0{index}</span>
-                <span className="h-px flex-1 bg-bone/10" />
+                <span className="h-px flex-1 bg-stone" />
               </div>
               <h3 className="mt-3 text-[16px] text-bone">{t(`home.how.${index}.title` as 'home.how.1.title')}</h3>
               <p className="mt-1.5 text-[13.5px] leading-relaxed text-slate">
@@ -330,7 +331,7 @@ export function Home() {
         </Reveal>
       </section>
 
-      <section className="border-y border-bone/10 bg-ink-2 py-16">
+      <section className="border-y border-stone bg-ink-2 py-16">
         <div className="container-page grid gap-10 lg:grid-cols-[0.8fr_1.2fr]">
           <Reveal>
             <SectionHeading eyebrow="06" title={t('home.faq.title')} />

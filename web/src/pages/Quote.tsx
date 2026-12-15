@@ -262,10 +262,10 @@ export function QuotePage() {
           <h1 className="mt-4 text-[24px] text-bone">{t('quote.success.title')}</h1>
           <p className="mt-2 text-[14px] leading-relaxed text-slate">{t('quote.success.body')}</p>
 
-          <div className="mt-5 rounded-btn border border-bone/15 bg-ink p-4">
+          <div className="mt-5 rounded-btn border border-stone bg-ink p-4">
             <p className="font-mono text-[10.5px] uppercase tracking-[0.16em] text-slate">{t('track.ref')}</p>
             <p className="mt-1 font-mono text-[22px] tracking-[0.06em] text-gold-soft">{result.ref}</p>
-            <dl className="mt-3 grid grid-cols-2 gap-2 border-t border-bone/10 pt-3 text-[12.5px]">
+            <dl className="mt-3 grid grid-cols-2 gap-2 border-t border-stone pt-3 text-[12.5px]">
               <div>
                 <dt className="text-slate">{t('quote.vehicle')}</dt>
                 <dd className="text-bone/90">{result.vehicleClass}</dd>
@@ -285,7 +285,7 @@ export function QuotePage() {
             </dl>
           </div>
 
-          <div className="mt-4 rounded-btn border border-bone/15 bg-ink p-4">
+          <div className="mt-4 rounded-btn border border-stone bg-ink p-4">
             {pay.state === 'paid' ? (
               <>
                 <p className="text-[13.5px] text-signal-green">{t('pay.paid')}</p>
@@ -358,8 +358,8 @@ export function QuotePage() {
                 step === number
                   ? 'border-gold/60 bg-gold/10 text-bone'
                   : number < step
-                    ? 'border-bone/15 text-bone/70 hover:border-gold/40'
-                    : 'border-bone/10 text-slate'
+                    ? 'border-stone text-bone/70 hover:border-gold/40'
+                    : 'border-stone text-slate'
               }`}
             >
               <span className="font-mono text-[11px] text-gold">0{number}</span>
@@ -441,7 +441,7 @@ export function QuotePage() {
                   type="checkbox"
                   checked={form.loadingHelp}
                   onChange={(event) => set('loadingHelp', event.target.checked)}
-                  className="h-4 w-4 rounded-[3px] border border-bone/30 bg-ink-2 accent-gold"
+                  className="h-4 w-4 rounded-[3px] border border-stone bg-ink-2 accent-gold"
                 />
                 {t('quote.loading')} · {t('quote.loadingHelp')}
               </label>
@@ -464,8 +464,8 @@ export function QuotePage() {
                           isSelected
                             ? 'border-gold/70 bg-gold/[0.07]'
                             : isTooSmall
-                              ? 'cursor-not-allowed border-bone/10 opacity-45'
-                              : 'border-bone/15 hover:border-gold/40'
+                              ? 'cursor-not-allowed border-stone opacity-45'
+                              : 'border-stone hover:border-gold/40'
                         }`}
                       >
                         {vehicle.photoUrl ? (
@@ -539,7 +539,7 @@ export function QuotePage() {
                   className="field"
                 />
               </Field>
-              <p className="rounded-btn border border-bone/15 bg-ink p-3.5 text-[13px] leading-relaxed text-slate">
+              <p className="rounded-btn border border-stone bg-ink p-3.5 text-[13px] leading-relaxed text-slate">
                 {pick(
                   'இந்த நாளில் வாகனம் கிடைக்குமா என்பதை நாங்கள் போனில் உறுதி செய்வோம். பிஸியான நாட்கள் வாகன அட்டையில் காட்டப்படும்.',
                   'We confirm vehicle availability for that date on the phone. Busy dates are already shown on the vehicle cards.',
@@ -600,7 +600,7 @@ export function QuotePage() {
                   type="checkbox"
                   checked={form.insured}
                   onChange={(event) => set('insured', event.target.checked)}
-                  className="mt-0.5 h-4 w-4 rounded-[3px] border border-bone/30 bg-ink-2 accent-gold"
+                  className="mt-0.5 h-4 w-4 rounded-[3px] border border-stone bg-ink-2 accent-gold"
                 />
                 <span>
                   {t('quote.insured')}
@@ -673,12 +673,12 @@ export function QuotePage() {
                 className="hidden"
               />
 
-              <label className="flex items-start gap-2.5 rounded-btn border border-bone/15 bg-ink p-3.5 text-[12.5px] leading-relaxed text-bone/85">
+              <label className="flex items-start gap-2.5 rounded-btn border border-stone bg-ink p-3.5 text-[12.5px] leading-relaxed text-bone/85">
                 <input
                   type="checkbox"
                   checked={form.declaration}
                   onChange={(event) => set('declaration', event.target.checked)}
-                  className="mt-0.5 h-4 w-4 shrink-0 rounded-[3px] border border-bone/30 bg-ink-2 accent-gold"
+                  className="mt-0.5 h-4 w-4 shrink-0 rounded-[3px] border border-stone bg-ink-2 accent-gold"
                 />
                 <span>
                   {pick(DECLARATION.ta, DECLARATION.en)}{' '}
@@ -713,7 +713,7 @@ export function QuotePage() {
                 <p className="mt-0.5 text-[12px] text-slate">
                   {estimate.distanceKm} km · {estimate.vehicleClass}
                 </p>
-                <dl className="mt-4 space-y-1.5 border-t border-bone/10 pt-3 text-[12.5px]">
+                <dl className="mt-4 space-y-1.5 border-t border-stone pt-3 text-[12.5px]">
                   <div className="flex justify-between">
                     <dt className="text-slate">{t('quote.freight')}</dt>
                     <dd className="font-mono text-bone/90">{rupees(estimate.freight)}</dd>
@@ -726,7 +726,7 @@ export function QuotePage() {
                     <dt className="text-slate">{t('quote.gst')}</dt>
                     <dd className="font-mono text-bone/90">{estimate.gst > 0 ? rupees(estimate.gst) : '—'}</dd>
                   </div>
-                  <div className="flex justify-between border-t border-bone/10 pt-1.5">
+                  <div className="flex justify-between border-t border-stone pt-1.5">
                     <dt className="text-bone/85">{t('quote.total')}</dt>
                     <dd className="font-mono text-gold-soft">{rupees(estimate.total)}</dd>
                   </div>
@@ -746,7 +746,7 @@ export function QuotePage() {
               </p>
             )}
 
-            <div className="mt-5 flex items-center gap-2 border-t border-bone/10 pt-4">
+            <div className="mt-5 flex items-center gap-2 border-t border-stone pt-4">
               <Phone size={14} strokeWidth={1.6} className="text-gold" aria-hidden="true" />
               <a href={phoneHref(data.profile.phone1)} className="font-mono text-[13px] text-bone hover:text-gold-soft">
                 {formatPhone(data.profile.phone1)}

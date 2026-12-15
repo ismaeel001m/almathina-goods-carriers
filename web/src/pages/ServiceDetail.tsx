@@ -64,7 +64,7 @@ export function ServiceDetail() {
               {pickList(service.movesTa, service.movesEn).map((move) => (
                 <li
                   key={move}
-                  className="flex items-start gap-2 rounded-btn border border-bone/10 bg-ink-2 px-3.5 py-2.5 text-[13.5px] text-bone/85"
+                  className="flex items-start gap-2 rounded-btn border border-stone bg-ink-2 px-3.5 py-2.5 text-[13.5px] text-bone/85"
                 >
                   <span aria-hidden="true" className="mt-1 h-1 w-1 shrink-0 rounded-full bg-gold" />
                   {move}
@@ -77,7 +77,7 @@ export function ServiceDetail() {
             <h2 className="mt-10 font-mono text-[11px] uppercase tracking-[0.18em] text-gold">
               {t('services.pricing')}
             </h2>
-            <div className="mt-4 overflow-hidden rounded-card border border-bone/10">
+            <div className="mt-4 overflow-hidden rounded-card border border-stone">
               <table className="w-full text-left text-[13.5px]">
                 <thead className="bg-ink-2 text-[11px] uppercase tracking-[0.1em] text-slate">
                   <tr>
@@ -86,7 +86,7 @@ export function ServiceDetail() {
                     <th className="px-4 py-2.5 text-right font-medium">{t('common.perKm')}</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-bone/[0.07]">
+                <tbody className="divide-y divide-stone">
                   {data.rates.map((rate) => (
                     <tr key={rate.id}>
                       <td className="px-4 py-2.5 text-bone/90">{rate.rateClass}</td>
@@ -126,7 +126,7 @@ export function ServiceDetail() {
               <Phone size={15} strokeWidth={1.6} aria-hidden="true" />
               {t('common.call')}
             </a>
-            <div className="mt-5 border-t border-bone/10 pt-4 text-[12.5px] leading-relaxed text-slate">
+            <div className="mt-5 border-t border-stone pt-4 text-[12.5px] leading-relaxed text-slate">
               {pick(data.profile.addressTa, data.profile.addressEn)}
             </div>
           </div>

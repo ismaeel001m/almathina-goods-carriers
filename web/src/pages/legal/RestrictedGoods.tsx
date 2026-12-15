@@ -84,7 +84,7 @@ export function RestrictedGoodsPage() {
         <div className="mt-5 space-y-2.5">
           {COMPANY_CONDITIONS.map((item, index) => (
             <Reveal key={item.en} delay={index * 25}>
-              <div className="rounded-btn border border-bone/12 bg-ink-2 p-4">
+              <div className="rounded-btn border border-stone bg-ink-2 p-4">
                 <p className="text-[14px] text-bone">{pick(item.ta, item.en)}</p>
                 <p className="mt-1 text-[13px] leading-relaxed text-slate">{pick(item.detail.ta, item.detail.en)}</p>
               </div>

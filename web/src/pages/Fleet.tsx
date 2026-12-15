@@ -14,7 +14,7 @@ export function FleetPage() {
   return (
     <div className="container-page py-14">
       <Reveal>
-        <SectionHeading eyebrow="Fleet" title={t('fleet.title')} sub={t('fleet.sub')} />
+        <SectionHeading as="h1" eyebrow="Fleet" title={t('fleet.title')} sub={t('fleet.sub')} />
       </Reveal>
 
       <div className="mt-10 space-y-4">
@@ -60,7 +60,7 @@ export function FleetPage() {
                     {pick(vehicle.suitsTa, vehicle.suitsEn)}
                   </p>
 
-                  <dl className="mt-4 flex flex-wrap gap-x-8 gap-y-2 border-t border-bone/10 pt-3 text-[12.5px]">
+                  <dl className="mt-4 flex flex-wrap gap-x-8 gap-y-2 border-t border-stone pt-3 text-[12.5px]">
                     <div>
                       <dt className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-slate">
                         {t('fleet.capacity')}

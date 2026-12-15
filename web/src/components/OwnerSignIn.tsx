@@ -229,7 +229,7 @@ export function OwnerSignIn({ onSignedIn, adapter }: { onSignedIn: () => void; a
 
   return (
     <div className="container-page py-20">
-      <div className="mx-auto max-w-md rounded-card border border-bone/15 bg-ink-2 p-7">
+      <div className="mx-auto max-w-md rounded-card border border-stone bg-ink-2 p-7">
         <Lock size={20} strokeWidth={1.5} className="text-gold" aria-hidden="true" />
         <h1 className="mt-4 text-[20px] text-bone">{t('admin.signInTitle')}</h1>
         <p className="mt-2 text-[13px] leading-relaxed text-slate">{t('admin.signInNote')}</p>
@@ -246,14 +246,14 @@ export function OwnerSignIn({ onSignedIn, adapter }: { onSignedIn: () => void; a
         <p className="mt-2 text-[11.5px] leading-relaxed text-slate">{t('admin.signInGoogleNote')}</p>
 
         <div className="mt-5 flex items-center gap-3">
-          <span className="h-px flex-1 bg-bone/12" />
+          <span className="h-px flex-1 bg-stone" />
           <span className="text-[10.5px] uppercase tracking-[0.14em] text-slate">{t('admin.signInOr')}</span>
-          <span className="h-px flex-1 bg-bone/12" />
+          <span className="h-px flex-1 bg-stone" />
         </div>
 
         {step === 'email' ? (
           <div className="mt-6">
-            <div className="rounded-btn border border-bone/15 bg-ink px-4 py-3">
+            <div className="rounded-btn border border-stone bg-ink px-4 py-3">
               <p className="label">{t('admin.signInEmailLabel')}</p>
               <p className="mt-1 break-all font-mono text-[13px] text-bone" dir="ltr">
                 {OWNER_EMAIL}

@@ -3,13 +3,13 @@
 @tailwind utilities;
 
 :root {
-  --ink: #08111c;
-  --ink-2: #0e1a28;
-  --gold: #c9a227;
-  --gold-soft: #e4c765;
-  --bone: #f4f1ea;
-  --slate: #8a97a8;
-  color-scheme: dark;
+  --ink: #f8f7f4;
+  --ink-2: #ffffff;
+  --gold: #a67c52;
+  --gold-soft: #8a6540;
+  --bone: #16191d;
+  --slate: #5c626a;
+  color-scheme: light;
 }
 
 @layer base {
@@ -26,16 +26,16 @@
   h2,
   h3,
   h4 {
-    @apply font-display tracking-tight;
+    @apply font-display tracking-[-0.02em];
     text-wrap: balance;
   }
 
   ::selection {
-    background: rgba(201, 162, 39, 0.35);
+    background: rgba(166, 124, 82, 0.25);
   }
 
   :focus-visible {
-    outline: 2px solid var(--gold-soft);
+    outline: 2px solid var(--gold);
     outline-offset: 2px;
   }
 
@@ -52,11 +52,11 @@
   }
 
   .card {
-    @apply rounded-card border border-bone/10 bg-ink-2;
+    @apply rounded-card border border-stone bg-ink-2;
   }
 
   .field {
-    @apply w-full rounded-field border border-bone/15 bg-ink-2 px-3.5 py-2.5 text-[15px] text-bone placeholder:text-slate/70 focus:border-gold/60 focus:outline-none;
+    @apply w-full rounded-field border border-stone bg-ink-2 px-3.5 py-2.5 text-[15px] text-bone placeholder:text-slate/70 focus:border-gold focus:outline-none;
   }
 
   .label {
@@ -64,11 +64,11 @@
   }
 
   .hairline {
-    @apply border-bone/10;
+    @apply border-stone;
   }
 
   .link-underline {
-    @apply underline decoration-gold/50 decoration-1 underline-offset-4 hover:decoration-gold;
+    @apply underline decoration-gold/50 decoration-1 underline-offset-4 hover:decoration-gold-soft;
   }
 }
 

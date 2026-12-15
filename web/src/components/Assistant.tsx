@@ -87,9 +87,9 @@ export function Assistant() {
       {open ? (
         <section
           aria-label={t('assistant.title')}
-          className="w-[min(380px,calc(100vw-2rem))] rounded-card border border-bone/12 bg-ink-2 shadow-[0_24px_60px_rgba(0,0,0,0.45)]"
+          className="w-[min(380px,calc(100vw-2rem))] rounded-card border border-stone bg-ink-2 shadow-[0_16px_44px_rgba(22,25,29,0.12)]"
         >
-          <header className="flex items-center justify-between border-b border-bone/10 px-4 py-3">
+          <header className="flex items-center justify-between border-b border-stone px-4 py-3">
             <div>
               <p className="text-[14px] text-bone">{t('assistant.title')}</p>
               <p className="mt-0.5 text-[10.5px] uppercase tracking-[0.14em] text-slate">
@@ -99,7 +99,7 @@ export function Assistant() {
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="rounded-btn border border-bone/15 px-2.5 py-1 text-[11px] text-slate transition hover:border-gold/40 hover:text-bone"
+              className="rounded-btn border border-stone px-2.5 py-1 text-[11px] text-slate transition hover:border-gold/40 hover:text-bone"
             >
               {t('assistant.close')}
             </button>
@@ -117,7 +117,7 @@ export function Assistant() {
                       key={topic.id}
                       type="button"
                       onClick={() => ask(pick(topic.label.ta, topic.label.en))}
-                      className="rounded-btn border border-bone/10 px-2.5 py-1.5 text-left text-[12.5px] text-bone/90 transition hover:border-gold/40"
+                      className="rounded-btn border border-stone px-2.5 py-1.5 text-left text-[12.5px] text-bone/90 transition hover:border-gold/40"
                     >
                       {pick(topic.label.ta, topic.label.en)}
                     </button>
@@ -143,7 +143,7 @@ export function Assistant() {
                             key={related.id}
                             type="button"
                             onClick={() => ask(pick(related.label.ta, related.label.en))}
-                            className="rounded-btn border border-bone/12 px-2 py-1 text-left text-[12px] text-bone/85 transition hover:border-gold/40"
+                            className="rounded-btn border border-stone px-2 py-1 text-left text-[12px] text-bone/85 transition hover:border-gold/40"
                           >
                             {pick(related.label.ta, related.label.en)}
                           </button>
@@ -185,7 +185,7 @@ export function Assistant() {
               event.preventDefault();
               ask(question);
             }}
-            className="flex items-center gap-2 border-t border-bone/10 px-3 py-2.5"
+            className="flex items-center gap-2 border-t border-stone px-3 py-2.5"
           >
             <input
               ref={inputRef}
@@ -198,12 +198,12 @@ export function Assistant() {
             <button
               type="submit"
               disabled={!question.trim()}
-              className="rounded-btn bg-gold px-3 py-1.5 text-[12px] font-medium text-ink transition disabled:opacity-40"
+              className="rounded-btn bg-bone px-3 py-1.5 text-[12px] font-medium text-ink transition disabled:opacity-40"
             >
               {t('assistant.send')}
             </button>
           </form>
-          <p className="border-t border-bone/[0.07] px-4 py-2 text-[10.5px] leading-snug text-slate">
+          <p className="border-t border-stone px-4 py-2 text-[10.5px] leading-snug text-slate">
             {t('assistant.notAi')}
           </p>
         </section>
@@ -213,7 +213,7 @@ export function Assistant() {
         type="button"
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
-        className="rounded-btn border border-gold/40 bg-ink-2 px-4 py-2.5 text-[13px] text-bone shadow-[0_10px_30px_rgba(0,0,0,0.4)] transition hover:border-gold"
+        className="rounded-btn border border-gold/40 bg-ink-2 px-4 py-2.5 text-[13px] text-bone shadow-[0_10px_28px_rgba(22,25,29,0.14)] transition hover:border-gold"
       >
         {t('assistant.open')}
       </button>

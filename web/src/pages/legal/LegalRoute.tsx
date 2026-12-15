@@ -63,7 +63,7 @@ export function LegalRoute({ slug }: { slug: string }) {
             <a href={`mailto:${data.profile.email}`} className="mt-1 block break-all hover:text-gold-soft">
               {data.profile.email}
             </a>
-            <div className="mt-4 border-t border-bone/10 pt-3">
+            <div className="mt-4 border-t border-stone pt-3">
               <Link to="/restricted-goods" className="hover:text-gold-soft">{t('legal.restricted')}</Link>
             </div>
           </div>

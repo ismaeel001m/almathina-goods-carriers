@@ -30,12 +30,12 @@ export function CoveragePage() {
   return (
     <div className="container-page py-14">
       <Reveal>
-        <SectionHeading eyebrow="Coverage" title={t('coverage.title')} sub={t('coverage.sub')} />
+        <SectionHeading as="h1" eyebrow="Coverage" title={t('coverage.title')} sub={t('coverage.sub')} />
       </Reveal>
 
       <div className="mt-10 grid gap-8 lg:grid-cols-[1.2fr_0.8fr]">
         <Reveal>
-          <div className="overflow-hidden rounded-card border border-bone/10">
+          <div className="overflow-hidden rounded-card border border-stone">
             <table className="w-full text-left text-[13.5px]">
               <thead className="bg-ink-2 text-[11px] uppercase tracking-[0.1em] text-slate">
                 <tr>
@@ -43,7 +43,7 @@ export function CoveragePage() {
                   <th className="px-4 py-3 text-right font-medium">{t('coverage.km')}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-bone/[0.07]">
+              <tbody className="divide-y divide-stone">
                 {LANES.map(([city, km]) => (
                   <tr key={city}>
                     <td className="px-4 py-2.5 text-bone/90">{city === 'Madurai city' ? t('coverage.local') : city}</td>
