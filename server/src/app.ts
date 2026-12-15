@@ -32,7 +32,7 @@ export function createApp() {
           callback(null, true);
           return;
         }
-        callback(new Error('Origin not allowed'));
+        callback(new AppError(403, 'bad_origin', 'Request origin is not allowed.'));
       },
       credentials: false,
       methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],

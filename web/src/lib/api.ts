@@ -37,6 +37,16 @@ async function authHeaders(): Promise<Record<string, string>> {
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
+function parseJson(text: string): unknown {
+  if (!text) return null;
+  try {
+    return JSON.parse(text);
+  } catch {
+    // A proxy or gateway page is not JSON. Callers show a plain error message.
+    return null;
+  }
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${BASE}${path}`, {
     ...init,
@@ -47,8 +57,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     },
   });
 
-  const text = await response.text();
-  const payload: unknown = text ? JSON.parse(text) : null;
+  const payload: unknown = parseJson(await response.text());
 
   if (!response.ok) {
     const error = (payload as { error?: { code?: string; message?: string; details?: unknown } } | null)?.error;
@@ -174,9 +183,9 @@ export const api = {
       body,
       headers: await authHeaders(),
     });
-    const payload = (await response.json()) as { vehicle?: unknown; error?: { message?: string } };
+    const payload = parseJson(await response.text()) as { vehicle?: unknown; error?: { message?: string } } | null;
     if (!response.ok) {
-      throw new ApiError(response.status, 'upload_failed', payload.error?.message ?? 'Upload failed.');
+      throw new ApiError(response.status, 'upload_failed', payload?.error?.message ?? 'Upload failed.');
     }
     return payload as { vehicle: unknown };
   },
