@@ -479,8 +479,8 @@ export const dict = {
   },
   'admin.upload': { ta: 'படம் பதிவேற்று', en: 'Upload a file' },
   'admin.uploadNote': {
-    ta: 'JPEG, PNG, WebP (8 MB), MP4, WebM (50 MB), PDF (10 MB). பதிவேற்றம் உரிமையாளர் மட்டும்.',
-    en: 'JPEG, PNG, WebP (8 MB), MP4, WebM (50 MB), PDF (10 MB). Owner only.',
+    ta: 'JPEG, PNG, WebP (8 MB), MP4, WebM (50 MB), PDF (10 MB). பதிவேற்றம் உரிமையாளர் மட்டும். முகப்புப் பக்கத்தில் காட்ட எந்த வீடியோவையும் தேர்வு செய்யலாம்.',
+    en: 'JPEG, PNG, WebP (8 MB), MP4, WebM (50 MB), PDF (10 MB). Owner only. Pick any video below to play on the home page.',
   },
   'admin.quotes': { ta: 'விலை கோரிக்கைகள்', en: 'Quote inbox' },
   'admin.noQuotes': { ta: 'இன்னும் கோரிக்கை இல்லை.', en: 'No quotes yet.' },
@@ -510,6 +510,9 @@ export const dict = {
   },
   'admin.deleted': { ta: 'முன்பதிவு நீக்கப்பட்டு வாடிக்கையாளருக்கு தெரிவிக்கப்பட்டது.', en: 'Booking removed and the customer notified.' },
   'admin.mediaRemoved': { ta: 'கோப்பு நீக்கப்பட்டது.', en: 'File removed.' },
+  'admin.heroVideo': { ta: 'முகப்பு வீடியோ', en: 'Home hero video' },
+  'admin.useHeroVideo': { ta: 'முகப்பில் காட்டு', en: 'Use in home hero' },
+  'admin.heroVideoSet': { ta: 'முகப்பு வீடியோ மாற்றப்பட்டது.', en: 'Home hero video changed.' },
   'admin.verifiedMsg': { ta: 'முன்பதிவு சரிபார்க்கப்பட்டது.', en: 'Booking verified.' },
   'admin.customers.note': {
     ta: 'ஒரே தொலைபேசி எண்ணில் வந்த அனைத்து முன்பதிவுகளும் ஒரே இடத்தில். அதிக முன்பதிவுகள் உள்ள எண் மேலே இருக்கும்; நீக்கப்பட்ட முன்பதிவுகள் தனியாக எண்ணப்படும்.',

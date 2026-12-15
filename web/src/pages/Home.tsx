@@ -20,7 +20,7 @@ import { formatPhone, phoneHref, whatsappHref } from '../lib/useBusiness';
 import { maskPlate } from '../lib/format';
 import { SERVICES } from '../content/services';
 import { Accordion, Lattice, Reveal, SectionHeading, btnGhost, btnPrimary } from '../components/ui';
-import { HeroTruck } from '../components/HeroTruck';
+import { TruckArt } from '../components/TruckArt';
 
 const ICONS: Record<string, LucideIcon> = {
   'house-shifting': HomeIcon,
@@ -40,6 +40,10 @@ export function Home() {
   const [ref, setRef] = useState('');
   const profile = data.profile;
   const photos = data.media.filter((item) => item.kind === 'photo');
+  // Only the video the owner picked for the hero plays in the hero card.
+  const heroVideo = data.media.find(
+    (item) => item.kind === 'video' && item.published && item.url && item.section === 'hero',
+  );
 
   const faqs = [1, 2, 3, 4, 5, 6].map((index) => ({
     question: t(`home.faq.${index}.q` as 'home.faq.1.q'),
@@ -111,14 +115,30 @@ export function Home() {
                   On the road
                 </span>
               </div>
-              <HeroTruck />
+              {heroVideo ? (
+                <video
+                  key={heroVideo.id}
+                  src={heroVideo.url}
+                  className="h-[260px] w-full bg-ink object-cover sm:h-[340px]"
+                  autoPlay
+                  muted
+                  loop
+                  playsInline
+                  preload="metadata"
+                  aria-label={pick(heroVideo.altTa, heroVideo.altEn) || profile.englishName}
+                />
+              ) : (
+                <div className="flex h-[260px] w-full items-center justify-center bg-ink sm:h-[340px]">
+                  <TruckArt className="w-full max-w-xl" />
+                </div>
+              )}
             </div>
           </div>
         </div>
       </section>
 
-      <section className="border-b border-bone/10 bg-ink-2">
-        <div className="container-page grid grid-cols-2 divide-x divide-bone/10 py-6 sm:grid-cols-4">
+      <section className="border-b border-stone bg-ink-2">
+        <div className="container-page grid grid-cols-2 divide-x divide-stone py-6 sm:grid-cols-4">
           {[
             { value: String(data.vehicles.length), label: t('home.stats.vehicles') },
             { value: String(data.services.length || SERVICES.length), label: t('home.stats.services') },

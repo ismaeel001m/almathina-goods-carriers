@@ -303,6 +303,17 @@ export function BusinessConsole() {
               }, t('admin.mediaRemoved'))
             }
             onDownload={(url) => run(() => api.downloadDocument(url), null)}
+            onHero={(mediaId) =>
+              run(async () => {
+                const response = await api.adminMedia();
+                for (const item of response.media) {
+                  if (item.kind !== 'video') continue;
+                  const section = item.id === mediaId ? 'hero' : item.section === 'hero' ? 'gallery' : item.section;
+                  if (section !== item.section) await api.updateMedia(item.id, { section });
+                }
+                setMediaVersion((current) => current + 1);
+              }, t('admin.heroVideoSet'))
+            }
           />
         ) : null}
         {tab === 'legal' ? <LegalTab /> : null}
@@ -1391,6 +1402,7 @@ function MediaTab({
   onAddEmbed,
   onRemove,
   onDownload,
+  onHero,
 }: {
   busy: boolean;
   version: number;
@@ -1398,6 +1410,7 @@ function MediaTab({
   onAddEmbed: (payload: Record<string, unknown>) => void;
   onRemove: (mediaId: string) => void;
   onDownload: (url: string) => void;
+  onHero: (mediaId: string) => void;
 }) {
   const { t } = useI18n();
   const [items, setItems] = useState<MediaRow[] | null>(null);
@@ -1469,28 +1482,44 @@ function MediaTab({
                   {item.kind === 'document' ? 'PDF, owner only' : item.kind}
                 </div>
               )}
-              <div className="flex items-center justify-between gap-2 px-3 py-2">
-                <p className="text-[12px] text-slate">{item.kind === 'video' ? `${item.section} video` : item.section}</p>
-                <div className="flex items-center gap-2">
-                  {item.kind === 'document' ? (
+              <div className="px-3 py-2">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[12px] text-slate">{item.kind === 'video' ? `${item.section} video` : item.section}</p>
+                  <div className="flex items-center gap-2">
+                    {item.kind === 'document' ? (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => onDownload(item.url)}
+                        className="text-[12px] text-gold-soft underline decoration-gold-soft/40 underline-offset-2"
+                      >
+                        Download
+                      </button>
+                    ) : null}
                     <button
                       type="button"
                       disabled={busy}
-                      onClick={() => onDownload(item.url)}
-                      className="text-[12px] text-gold-soft underline decoration-gold-soft/40 underline-offset-2"
+                      onClick={() => onRemove(item.id)}
+                      className="text-[12px] text-signal-red underline decoration-signal-red/40 underline-offset-2"
                     >
-                      Download
+                      Remove
                     </button>
-                  ) : null}
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => onRemove(item.id)}
-                    className="text-[12px] text-signal-red underline decoration-signal-red/40 underline-offset-2"
-                  >
-                    Remove
-                  </button>
+                  </div>
                 </div>
+                {item.kind === 'video' ? (
+                  item.section === 'hero' ? (
+                    <p className="mt-1 text-[11.5px] text-gold-soft">{t('admin.heroVideo')}</p>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => onHero(item.id)}
+                      className="mt-1 text-[12px] text-gold-soft underline decoration-gold-soft/40 underline-offset-2"
+                    >
+                      {t('admin.useHeroVideo')}
+                    </button>
+                  )
+                ) : null}
               </div>
             </div>
           ))

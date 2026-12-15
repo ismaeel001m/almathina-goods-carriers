@@ -164,6 +164,11 @@ export const api = {
     request<{ service: unknown }>(`/api/admin/services/${slug}`, { method: 'PATCH', body: JSON.stringify(patch) }),
   createMedia: (media: Record<string, unknown>) =>
     request<{ media: unknown }>('/api/admin/media', { method: 'POST', body: JSON.stringify(media) }),
+  updateMedia: (mediaId: string, patch: Record<string, unknown>) =>
+    request<{ media: unknown }>(`/api/admin/media/${encodeURIComponent(mediaId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+    }),
   uploadMedia: async (file: File) => {
     const body = new FormData();
     body.append('file', file);
