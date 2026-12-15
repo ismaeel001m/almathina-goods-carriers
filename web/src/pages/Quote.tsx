@@ -76,7 +76,10 @@ export function QuotePage() {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<QuoteResponse | null>(null);
-  const [pay, setPay] = useState<{ state: 'idle' | 'starting' | 'open' | 'paid' | 'failed'; message?: string }>({
+  const [pay, setPay] = useState<{
+    state: 'idle' | 'starting' | 'open' | 'paid' | 'failed' | 'unconfirmed';
+    message?: string;
+  }>({
     state: 'idle',
   });
 
@@ -227,13 +230,15 @@ export function QuotePage() {
         description: order.description,
         order_id: order.orderId,
         prefill: order.prefill,
-        theme: { color: '#C9A227' },
+        theme: { color: '#16191D' },
         handler: async (response) => {
           try {
             await api.verifyPayment(response);
             setPay({ state: 'paid' });
           } catch {
-            setPay({ state: 'failed', message: t('pay.verifyFailed') });
+            // The money may have left. Do not offer Pay again: a second payment
+            // would charge the customer twice.
+            setPay({ state: 'unconfirmed', message: t('pay.verifyFailed') });
           }
         },
         modal: {
@@ -293,17 +298,23 @@ export function QuotePage() {
                 <p className="mt-1 text-[12px] leading-relaxed text-slate">
                   {t('pay.advanceNote')} ({result.advancePercent}%)
                 </p>
-                <button
-                  type="button"
-                  disabled={pay.state === 'starting' || pay.state === 'open'}
-                  onClick={() => void startPayment()}
-                  className={`${btnPrimary} mt-3`}
-                >
-                  {pay.state === 'starting' || pay.state === 'open' ? t('pay.paying') : t('pay.pay')}
-                </button>
-                {pay.message ? (
-                  <p className="mt-2 text-[12px] leading-relaxed text-signal-red/90">{pay.message}</p>
-                ) : null}
+                {pay.state === 'unconfirmed' ? (
+                  <p className="mt-2 text-[12px] leading-relaxed text-signal-amber">{pay.message}</p>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      disabled={pay.state === 'starting' || pay.state === 'open'}
+                      onClick={() => void startPayment()}
+                      className={`${btnPrimary} mt-3`}
+                    >
+                      {pay.state === 'starting' || pay.state === 'open' ? t('pay.paying') : t('pay.pay')}
+                    </button>
+                    {pay.message ? (
+                      <p className="mt-2 text-[12px] leading-relaxed text-signal-red/90">{pay.message}</p>
+                    ) : null}
+                  </>
+                )}
               </>
             ) : (
               <>

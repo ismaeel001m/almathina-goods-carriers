@@ -316,6 +316,14 @@ export const dict = {
     ta: 'இந்த முன்பதிவு ரத்து செய்யப்பட்டது. விவரம் தெரிய எங்களை அழைக்கவும்.',
     en: 'This booking was declined. Call us and we will explain why.',
   },
+  'track.advance': { ta: 'முன்பணம்', en: 'Advance' },
+  'track.advancePaid': { ta: 'முன்பணம் பெறப்பட்டது', en: 'Advance received' },
+  'track.advancePaidNote': {
+    ta: 'இந்தத் தொகை எங்களுக்குக் கிடைத்தது. மீதித் தொகை சரக்கு ஒப்படைக்கும்போது செலுத்தப்படும்.',
+    en: 'We received this amount. The balance is paid on delivery.',
+  },
+  'track.advanceUnpaid': { ta: 'முன்பணம் இன்னும் வரவில்லை', en: 'Advance not received yet' },
+  'track.advanceRefunded': { ta: 'முன்பணம் திரும்ப அளிக்கப்பட்டது', en: 'Advance refunded' },
   'track.updated': { ta: 'கடைசி பதிவு', en: 'Last update' },
   'track.quoteNote': {
     ta: 'இது இன்னும் உறுதி செய்யப்படாத முன்பதிவு. நாங்கள் அழைத்து வாகனம் மற்றும் நேரத்தை உறுதி செய்வோம்.',

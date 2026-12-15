@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Search } from 'lucide-react';
+import { Check, Search } from 'lucide-react';
 import { useI18n } from '../i18n';
 import { ApiError, api } from '../lib/api';
 import { shortDate } from '../lib/format';
+import { rupees } from '../lib/useBusiness';
 import { Reveal, SectionHeading, btnPrimary } from '../components/ui';
 import type { TrackResponse } from '../lib/types';
 
@@ -59,11 +60,14 @@ export function TrackPage() {
   const declined = result?.status === 'declined';
   const currentIndex = result && !declined ? stages.indexOf(result.status as Stage) : -1;
   const lastEvent = result?.events && result.events.length > 0 ? result.events[result.events.length - 1] : null;
+  const advancePaid = result?.paymentStatus === 'paid';
+  const advanceRefunded = result?.paymentStatus === 'refunded';
+  const showAdvance = Boolean(result) && (advancePaid || advanceRefunded || !declined);
 
   return (
     <div className="container-page py-14">
       <Reveal>
-        <SectionHeading eyebrow="Track" title={t('track.title')} sub={t('track.sub')} />
+        <SectionHeading as="h1" eyebrow="Track" title={t('track.title')} sub={t('track.sub')} />
       </Reveal>
 
       <form
@@ -128,12 +132,47 @@ export function TrackPage() {
               ) : null}
             </dl>
 
+            {showAdvance && result ? (
+              <div
+                className={`mt-5 rounded-btn border p-3.5 ${
+                  advancePaid
+                    ? 'border-signal-green/40 bg-signal-green/10'
+                    : advanceRefunded
+                      ? 'border-signal-amber/40 bg-signal-amber/10'
+                      : 'border-stone bg-ink'
+                }`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p
+                    className={`flex items-center gap-2 text-[13.5px] ${
+                      advancePaid ? 'text-signal-green' : advanceRefunded ? 'text-signal-amber' : 'text-slate'
+                    }`}
+                  >
+                    {advancePaid ? <Check size={15} strokeWidth={2} aria-hidden="true" /> : null}
+                    {advancePaid
+                      ? t('track.advancePaid')
+                      : advanceRefunded
+                        ? t('track.advanceRefunded')
+                        : t('track.advanceUnpaid')}
+                  </p>
+                  {advancePaid || advanceRefunded ? (
+                    <p className="font-mono text-[13.5px] text-bone">
+                      {t('track.advance')}: {rupees(result.advanceAmount ?? 0)}
+                    </p>
+                  ) : null}
+                </div>
+                {advancePaid ? (
+                  <p className="mt-1 text-[12px] leading-relaxed text-slate">{t('track.advancePaidNote')}</p>
+                ) : null}
+              </div>
+            ) : null}
+
             {declined ? (
               <p className="mt-5 rounded-btn border border-signal-red/40 bg-signal-red/10 p-3 text-[13px] leading-relaxed text-bone/90">
                 {t('track.declinedNote')}
               </p>
             ) : (
-              <ol className="mt-6 space-y-3 border-t border-bone/10 pt-5">
+              <ol className="mt-6 space-y-3 border-t border-stone pt-5">
                 {stages.map((stage, index) => {
                   const done = currentIndex >= index;
                   const event = result.events.find((item) => item.status === stage);

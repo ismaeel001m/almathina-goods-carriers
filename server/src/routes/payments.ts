@@ -33,6 +33,55 @@ paymentsRouter.post(
     if (quote.paymentStatus === 'paid') {
       throw new AppError(409, 'already_paid', 'This advance has already been paid.');
     }
+    // A booking the owner removed or declined must never take money.
+    if (quote.status === 'spam' || quote.status === 'declined') {
+      throw new AppError(409, 'quote_closed', 'This booking is closed and cannot take a payment.');
+    }
+
+    const prefill = {
+      name: quote.customerName,
+      contact: quote.phone,
+      email: quote.email ?? '',
+    };
+    const sendOrder = (id: string, amount: number, currency: string, status: number) => {
+      res.set('Cache-Control', 'no-store');
+      res.status(status).json({
+        keyId: env.razorpayKeyId,
+        orderId: id,
+        amount,
+        currency,
+        ref: quote.ref,
+        name: 'Almathina Goods Carriers',
+        description: `Advance for booking ${quote.ref}`,
+        prefill,
+      });
+    };
+
+    // One booking, one open order. Pressing Pay again after closing checkout
+    // reuses the order we already stored. A fresh order would replace its id on
+    // the quote, and a payment for the first order could no longer be matched.
+    if (quote.paymentStatus === 'created' && quote.razorpayOrderId) {
+      try {
+        const existing = await razorpay<{ id: string; amount: number; currency: string; status?: string }>(
+          `/orders/${encodeURIComponent(quote.razorpayOrderId)}`,
+          { method: 'GET' },
+        );
+        if (existing.status === 'paid') {
+          throw new AppError(
+            409,
+            'already_paid',
+            'This advance has already been paid. It will show on the booking shortly.',
+          );
+        }
+        if (existing.status === 'created' || existing.status === 'attempted') {
+          sendOrder(existing.id, existing.amount, existing.currency, 200);
+          return;
+        }
+      } catch (caught) {
+        if (caught instanceof AppError && caught.code === 'already_paid') throw caught;
+        // An expired or unreadable order falls through to a fresh one.
+      }
+    }
 
     const amount = quote.advanceAmount ?? advanceFor(quote.total);
     const order = await razorpay<{ id: string; amount: number; currency: string }>('/orders', {
@@ -51,21 +100,7 @@ paymentsRouter.post(
       paymentStatus: 'created',
     });
 
-    res.set('Cache-Control', 'no-store');
-    res.status(201).json({
-      keyId: env.razorpayKeyId,
-      orderId: order.id,
-      amount: order.amount,
-      currency: order.currency,
-      ref: quote.ref,
-      name: 'Almathina Goods Carriers',
-      description: `Advance for booking ${quote.ref}`,
-      prefill: {
-        name: quote.customerName,
-        contact: quote.phone,
-        email: quote.email ?? '',
-      },
-    });
+    sendOrder(order.id, order.amount, order.currency, 201);
   }),
 );
 
@@ -115,6 +150,7 @@ interface RazorpayWebhookEvent {
   event?: string;
   payload?: {
     payment?: { entity?: { id?: string; order_id?: string; amount?: number; status?: string } };
+    order?: { entity?: { id?: string; notes?: { ref?: string } } };
     refund?: { entity?: { id?: string; payment_id?: string; amount?: number } };
   };
 }
@@ -144,21 +180,35 @@ export const razorpayWebhook: RequestHandler = async (req, res) => {
     return;
   }
 
-  const orderId = event.payload?.payment?.entity?.order_id;
-  const quote = orderId ? await repo().findQuoteByOrderId(orderId) : null;
+  const orderId = event.payload?.payment?.entity?.order_id ?? event.payload?.order?.entity?.id;
+  let quote = orderId ? await repo().findQuoteByOrderId(orderId) : null;
+  if (!quote) {
+    // A newer checkout replaces the stored order id, so a payment for an older
+    // order is matched through the booking number we put in the order notes.
+    // The payload is signed by Razorpay, so those notes can be trusted.
+    const notesRef = event.payload?.order?.entity?.notes?.ref;
+    const ref = typeof notesRef === 'string' ? notesRef.trim().toUpperCase() : '';
+    if (/^[A-Z0-9-]{5,20}$/.test(ref)) quote = await repo().findQuote(ref);
+  }
 
   try {
     if (quote) {
+      // A refunded booking stays refunded: a late retry of the paid event must
+      // not put it back to paid or failed.
       if (event.event === 'payment.captured' || event.event === 'order.paid') {
         const paymentId = event.payload?.payment?.entity?.id ?? quote.razorpayPaymentId;
-        if (quote.paymentStatus !== 'paid') {
+        if (quote.paymentStatus !== 'paid' && quote.paymentStatus !== 'refunded') {
           await repo().updateQuotePayment(quote.ref, {
             paymentStatus: 'paid',
             razorpayPaymentId: paymentId ?? null,
             paidAt: new Date().toISOString(),
           });
         }
-      } else if (event.event === 'payment.failed' && quote.paymentStatus !== 'paid') {
+      } else if (
+        event.event === 'payment.failed' &&
+        quote.paymentStatus !== 'paid' &&
+        quote.paymentStatus !== 'refunded'
+      ) {
         await repo().updateQuotePayment(quote.ref, { paymentStatus: 'failed' });
       }
     }

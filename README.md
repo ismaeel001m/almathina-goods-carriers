@@ -219,9 +219,15 @@ that route is mounted with `express.raw` before the JSON parser. Every delivery
 is recorded in `payment_events`, and the status writes are idempotent, so a
 repeated event cannot double-charge or double-mark anything.
 
+A booking that the owner removed as spam or declined cannot take a payment.
+Pressing Pay again after closing checkout reuses the open Razorpay order, so one
+booking never holds two live orders and a payment cannot be lost to an overwritten
+order id. A refunded booking stays refunded when Razorpay retries an old event.
+
 Refunds are issued from the console: the bookings table shows the advance and a
 Refund button on anything paid, which refunds in full through Razorpay and marks
-the quote `refunded`.
+the quote `refunded`. The refund route refuses an amount larger than the advance
+that was paid.
 
 With no Razorpay keys the whole feature stays off: the success screen says the
 advance is paid by phone, and the three payment routes answer `503`.

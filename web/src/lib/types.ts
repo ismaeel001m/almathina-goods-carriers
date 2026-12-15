@@ -211,6 +211,8 @@ export interface TrackResponse {
   pickupCity: string | null;
   dropCity: string;
   scheduledFor: string | null;
+  paymentStatus: PaymentStatus;
+  advanceAmount: number | null;
   events: ShipmentEvent[];
 }
 

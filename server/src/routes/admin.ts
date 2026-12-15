@@ -312,6 +312,13 @@ adminRouter.post(
     if (quote.paymentStatus !== 'paid' || !quote.razorpayPaymentId) {
       throw new AppError(409, 'not_paid', 'There is no captured advance on this booking to refund.');
     }
+    if (parsed.data.amount && quote.advanceAmount !== null && parsed.data.amount > quote.advanceAmount) {
+      throw new AppError(
+        400,
+        'refund_too_large',
+        `The advance on this booking is ₹${quote.advanceAmount}. Refund no more than that.`,
+      );
+    }
 
     const refund = await razorpay<{ id: string; amount: number; status: string }>(
       `/payments/${quote.razorpayPaymentId}/refund`,

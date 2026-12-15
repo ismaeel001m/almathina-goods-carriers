@@ -201,6 +201,8 @@ quoteRouter.get(
     }
     const shipment = await repo().findShipment(ref);
     if (shipment) {
+      // The advance sits on the quote, so a job reads it from the same ref.
+      const paid = await repo().findQuote(ref);
       res.set('Cache-Control', 'no-store');
       res.json({
         ref: shipment.ref,
@@ -211,6 +213,8 @@ quoteRouter.get(
         pickupCity: shipment.pickupCity || null,
         dropCity: shipment.dropCity,
         scheduledFor: shipment.scheduledFor,
+        paymentStatus: paid?.paymentStatus ?? 'unpaid',
+        advanceAmount: paid?.advanceAmount ?? null,
         events: shipment.events ?? [],
       });
       return;
@@ -231,6 +235,8 @@ quoteRouter.get(
         pickupCity: quote.pickupCity || null,
         dropCity: quote.dropCity,
         scheduledFor: null,
+        paymentStatus: quote.paymentStatus,
+        advanceAmount: quote.advanceAmount,
         events: [{ status: quote.status, at: quote.createdAt, note: null }],
       });
       return;
