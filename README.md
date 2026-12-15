@@ -125,17 +125,10 @@ under `/api/admin` is refused without an owner session. Leave
    | `VITE_OWNER_EMAIL` | `almathinatransportation@gmail.com` |
    | `VITE_API_URL` | the Render API origin, if the API is not proxied from the same site |
 
-7. Render environment variables:
-
-   | Variable | Value |
-   |---|---|
-   | `SUPABASE_URL` | `https://<project>.supabase.co` |
-   | `SUPABASE_SERVICE_ROLE_KEY` | the service role key, server only |
-   | `OWNER_EMAIL` | `almathinatransportation@gmail.com` |
-| `OWNER_SIGN_IN_CODE` | access code for the owner code sign in on `/admin/business`; empty hides the code form |
-| `SESSION_SECRET` | long random string that signs the owner code session token |
-   | `CORS_ORIGIN` | `https://<the site>`, comma separated if there is more than one |
-   | `NODE_ENV` | `production`, which disables `DEV_OWNER` and `DEV_ROLE_SWITCH` |
+7. Render environment variables. The full list and deployment steps are in
+   [API on Render](#api-on-render). At minimum set `SUPABASE_URL`,
+   `SUPABASE_SERVICE_ROLE_KEY` and `CORS_ORIGIN`; `NODE_ENV=production` is in
+   `render.yaml` and turns off the local `DEV_OWNER` session.
 
 The service role key never goes in a `VITE_` variable, in `web/`, or in this
 repository. To revoke access, delete the user's sessions in Supabase
@@ -158,23 +151,115 @@ Authentication → Users; nothing else has to change.
 
 ### API on Render
 
-1. Create a Blueprint from the repository. `render.yaml` builds the `server`
-   workspace, starts `node server/dist/index.js`, and health checks `/health`.
-2. Set `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` and `CORS_ORIGIN` (the Vercel
-   domain) in the dashboard. `NODE_ENV=production` is in the blueprint, which turns
-   off the local `DEV_OWNER` session.
-3. Console uploads go to the `business-media` bucket, so they survive a redeploy.
-   Without Supabase they are written to `server/.data/media`. Either way the URL
-   stays `/media/<file>` and this API serves it with the service key, so the bucket
-   stays private and no public object URLs are handed out. Only photos and videos
-   are served there. A PDF left in that bucket by an upload before the document
-   store existed still 404s for the public, but the owner can open it, as an
-   attachment with no caching, so older document rows keep working.
-4. PDFs are private papers, so they go to a second bucket, `business-documents`
+`render.yaml` in the repository root defines one web service, `almathina-api`.
+It reads environment variables from the Render dashboard; do not put secrets in
+`render.yaml` or in the repository.
+
+#### Deploy from the Blueprint
+
+1. Push the repository to GitHub (`main`).
+2. In Render, click **New → Blueprint** and select
+   `ismaeel001m/almathina-goods-carriers`. Render reads `render.yaml`.
+   Alternatively, click **New → Web Service**, select the repository and copy the
+   build command, start command and health check path from `render.yaml`.
+3. Fill in the environment variables marked `sync: false` when Render asks, or
+   add them later under **Environment**. See the table below.
+4. Click **Deploy**. Wait for the build `npm ci && npm run build --workspace server`
+   to finish and the service status to change to **Live**.
+5. Open `https://<your-service>.onrender.com/health`. It should return JSON with
+   `"ok": true`, `"supabase": true`, and the Supabase media and document backends.
+   If it returns an error, read the Render logs. With `NODE_ENV=production`, the
+   API refuses to start if `SUPABASE_URL` or `SUPABASE_SERVICE_ROLE_KEY` is missing
+   or the key is the anon key instead of the service role key.
+6. Copy the Render service URL (for example
+   `https://almathina-api.onrender.com`) into the Vercel project as
+   `VITE_API_URL`, then redeploy the site. Vite reads `VITE_API_URL` at build time.
+
+#### `render.yaml` check
+
+Keep these values in `render.yaml`:
+
+| Setting | Value | Why |
+|---|---|---|
+| `name` | `almathina-api` | Service name in Render |
+| `runtime` | `node` | Node.js web service |
+| `plan` | `free` | Free instance; it sleeps when idle and wakes on the next request |
+| `buildCommand` | `npm ci && npm run build --workspace server` | Installs all workspaces and compiles the API to `server/dist` |
+| `startCommand` | `node server/dist/index.js` | Runs the compiled API |
+| `healthCheckPath` | `/health` | Render checks the API is up after each deploy |
+| `autoDeploy` | `true` | A push to the connected branch deploys automatically |
+
+Do not set `PORT` by hand. Render assigns it, and the API listens on it. The
+service runs from the repository root; there is no separate root directory.
+
+#### Required environment variables
+
+Set these in Render → your service → **Environment**:
+
+| Variable | Required | Value |
+|---|---|---|
+| `NODE_ENV` | Yes, already in `render.yaml` | `production`. Turns off `DEV_OWNER` and `DEV_ROLE_SWITCH` |
+| `SUPABASE_URL` | Yes | Supabase Project URL, for example `https://<project>.supabase.co` |
+| `SUPABASE_SERVICE_ROLE_KEY` | Yes | Supabase service role key. Server only; never put it in Vercel or `web/` |
+| `CORS_ORIGIN` | Yes | Public site origin, for example `https://almathina-goods-carriers.vercel.app`. Add a custom domain and `https://www...` too, separated by commas. No trailing slash |
+| `OWNER_EMAIL` | Yes, already set in `render.yaml` | `almathinatransportation@gmail.com` |
+| `PUBLIC_SITE_URL` | Yes for review links | Public site origin used in review links, for example `https://almathina-goods-carriers.vercel.app` |
+| `REVIEW_SECRET` | Yes for review links | A long random string that signs review links. Production sends no review request without it |
+| `SUPABASE_MEDIA_BUCKET` | Already set in `render.yaml` | `business-media` |
+| `SUPABASE_DOCS_BUCKET` | Already set in `render.yaml` | `business-documents` |
+| `ADVANCE_PERCENT` | Already set in `render.yaml` | `20` |
+| `TERMS_VERSION` | Already set in `render.yaml` | `2026-12-01` |
+
+Optional variables for the owner code sign-in without Supabase:
+
+| Variable | Value |
+|---|---|
+| `OWNER_SIGN_IN_CODE` | A code you choose. Leave it empty to hide the code form. When Supabase is configured, the site uses Supabase email sign-in instead |
+| `SESSION_SECRET` | A long random string that signs the 12-hour owner code token. Needed when `OWNER_SIGN_IN_CODE` is set |
+
+Optional variables for extra features. Leave them empty to switch the feature off:
+
+| Feature | Variables |
+|---|---|
+| Email bills, customer CSV and review email (Resend) | `RESEND_API_KEY`, `MAIL_FROM` |
+| WhatsApp review and customer messages (Meta Cloud API) | `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID` |
+| Razorpay advance payments | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` |
+
+Generate a random secret with:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
+```
+
+#### After the API is live
+
+- In Vercel → Settings → Environment Variables, set `VITE_API_URL` to the Render
+  service URL, then redeploy. Also set `VITE_SUPABASE_URL`,
+  `VITE_SUPABASE_ANON_KEY` and `VITE_OWNER_EMAIL` if they are not set yet.
+- If you later add a custom domain, add it to `CORS_ORIGIN` and update
+  `PUBLIC_SITE_URL` and Vercel `VITE_API_URL` if the API URL changes.
+- For Razorpay, set the webhook URL to
+  `https://<your-service>.onrender.com/api/payments/webhook` and subscribe to
+  `payment.captured`, `payment.failed` and `order.paid`.
+- Changes to environment variables on Render restart the service on the next
+  deploy. Use **Manual Deploy → Clear build cache & deploy** if a new variable is
+  not visible in `/health`.
+
+#### Storage behaviour
+
+1. Console uploads go to the `business-media` bucket, so they survive a redeploy.
+   Without Supabase they are written to `server/.data/media`; do not rely on that
+   in production, because Render wipes the disk on deploy. Either way the URL stays
+   `/media/<file>` and the API serves it with the service key, so the bucket stays
+   private and no public object URLs are handed out. Only photos and videos are
+   served there. A PDF left in that bucket by an upload before the document store
+   existed still 404s for the public, but the owner can open it as an attachment
+   with no caching, so older document rows keep working.
+2. PDFs are private papers, so they go to a second bucket, `business-documents`
    (`SUPABASE_DOCS_BUCKET`), kept out of `/api/business`, and downloaded through
    `GET /api/admin/documents/<file>` as an attachment, owner only. Without Supabase
    they live in `server/.data/documents`. `/health` reports both backends.
-5. Removing a media item with `DELETE /api/admin/media/:id` deletes the stored file
+3. Removing a media item with `DELETE /api/admin/media/:id` deletes the stored file
    first, then the row. An embed row has no file and is removed on its own.
 
 ## API

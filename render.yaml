@@ -18,14 +18,25 @@ services:
         sync: false
       - key: CORS_ORIGIN
         sync: false
+      - key: PUBLIC_SITE_URL
+        sync: false
+      - key: REVIEW_SECRET
+        sync: false
       - key: OWNER_EMAIL
         value: almathinatransportation@gmail.com
+      # Optional: owner code sign-in. Leave the code empty to hide the code form.
+      - key: OWNER_SIGN_IN_CODE
+        sync: false
+      - key: SESSION_SECRET
+        sync: false
       - key: SUPABASE_MEDIA_BUCKET
         value: business-media
       - key: SUPABASE_DOCS_BUCKET
         value: business-documents
       - key: ADVANCE_PERCENT
         value: "20"
+      - key: TERMS_VERSION
+        value: "2026-12-01"
       # Fill these only when the matching feature is switched on.
       - key: RAZORPAY_KEY_ID
         sync: false
