@@ -9,6 +9,19 @@ interface State {
   live: boolean;
 }
 
+function isBusinessPayload(value: unknown): value is BusinessPayload {
+  if (!value || typeof value !== 'object') return false;
+  const payload = value as Partial<BusinessPayload>;
+  return Boolean(
+    payload.profile &&
+      typeof payload.profile === 'object' &&
+      Array.isArray(payload.vehicles) &&
+      Array.isArray(payload.rates) &&
+      Array.isArray(payload.services) &&
+      Array.isArray(payload.media),
+  );
+}
+
 export function useBusiness(): State {
   const [state, setState] = useState<State>({ data: FALLBACK_BUSINESS, loading: true, live: false });
 
@@ -17,7 +30,13 @@ export function useBusiness(): State {
     api
       .business()
       .then((payload) => {
-        if (!cancelled) setState({ data: payload, loading: false, live: true });
+        if (cancelled) return;
+        if (isBusinessPayload(payload)) {
+          setState({ data: payload, loading: false, live: true });
+          return;
+        }
+        // A missing API URL makes Vercel return index.html here. Keep the site usable.
+        setState({ data: FALLBACK_BUSINESS, loading: false, live: false });
       })
       .catch(() => {
         if (!cancelled) setState({ data: FALLBACK_BUSINESS, loading: false, live: false });

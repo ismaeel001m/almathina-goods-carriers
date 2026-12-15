@@ -72,6 +72,11 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     );
   }
 
+  if (payload === null) {
+    // An HTML page or an empty body is not a valid API response.
+    throw new ApiError(502, 'bad_response', 'The server returned an unexpected response.');
+  }
+
   return payload as T;
 }
 
