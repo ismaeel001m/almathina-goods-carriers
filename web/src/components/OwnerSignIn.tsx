@@ -209,7 +209,7 @@ export function OwnerSignIn({
     }
   };
 
-  if (!supabaseConfigured && codeLogin) {
+  if (codeLogin) {
     return (
       <div className="container-page py-20">
         <div className="mx-auto max-w-md rounded-card border border-stone bg-ink-2 p-7">

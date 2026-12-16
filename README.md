@@ -74,8 +74,11 @@ on boot.
 With `NODE_ENV=production` the API refuses to start unless both values are present
 and the key is the service role one, rather than the anon key. It cannot store on
 disk there: Render wipes the directory on every deploy, so a fall back would serve
-an empty site and lose every booking. Locally, where the file store is fine, a
-missing pair only prints which variable is absent.
+an empty site and lose every booking. The one exception is the owner code sign in:
+when `OWNER_SIGN_IN_CODE` and `SESSION_SECRET` are both set, the API starts on the
+local file store so the console stays reachable. Edits made that way are lost on
+the next deploy. Locally, where the file store is fine, a missing pair only prints
+which variable is absent.
 
 ## Owner sign in
 
@@ -91,11 +94,11 @@ Two independent locks keep it to one person:
 - the server downgrades any token whose email is not `OWNER_EMAIL` to `customer`, even if a
   `profiles` row says otherwise.
 
-With no Supabase credentials, set `OWNER_SIGN_IN_CODE` and `SESSION_SECRET` on
-the API. The page then shows the owner email and access code form instead of
-the setup steps. Only `OWNER_EMAIL` with that code gets a token, and every write
-under `/api/admin` is refused without an owner session. Leave
-`OWNER_SIGN_IN_CODE` empty to hide the code form again.
+Set `OWNER_SIGN_IN_CODE` and `SESSION_SECRET` on the API. The page then shows the
+owner email and access code form, also when Supabase is configured. Only
+`OWNER_EMAIL` with that code gets a token, and every write under `/api/admin` is
+refused without an owner session. Leave `OWNER_SIGN_IN_CODE` empty to hide the
+code form and show the Supabase sign in again.
 
 ### Configuring it once the Supabase project exists
 
@@ -214,7 +217,7 @@ Optional variables for the owner code sign-in without Supabase:
 
 | Variable | Value |
 |---|---|
-| `OWNER_SIGN_IN_CODE` | A code you choose. Leave it empty to hide the code form. When Supabase is configured, the site uses Supabase email sign-in instead |
+| `OWNER_SIGN_IN_CODE` | A code you choose. When set, `/admin/business` shows the access code form first, even when Supabase is configured. Leave it empty to hide the code form |
 | `SESSION_SECRET` | A long random string that signs the 12-hour owner code token. Needed when `OWNER_SIGN_IN_CODE` is set |
 
 Optional variables for extra features. Leave them empty to switch the feature off:
