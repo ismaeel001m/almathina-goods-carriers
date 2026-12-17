@@ -3,7 +3,7 @@ services:
     name: almathina-api
     runtime: node
     plan: free
-    buildCommand: npm ci && npm run build --workspace server
+    buildCommand: npm ci --include=dev && npm run build --workspace server
     startCommand: node server/dist/index.js
     healthCheckPath: /health
     autoDeploy: true
