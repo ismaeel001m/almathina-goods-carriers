@@ -126,6 +126,14 @@ export function QuotePage() {
   const selected = priced.find((vehicle) => vehicle.id === form.vehicleId) ?? null;
   const tooSmall = Boolean(selected && weight > 0 && (selected.capacityKg ?? 0) < weight);
 
+  // Pick a vehicle that fits once the weight is known, so the Next button is
+  // not held back by a choice the customer still has to find below the fold.
+  useEffect(() => {
+    if (weight < 1 || !recommended) return;
+    if (form.vehicleId && !tooSmall) return;
+    setForm((current) => (current.vehicleId === recommended ? current : { ...current, vehicleId: recommended }));
+  }, [weight, recommended, form.vehicleId, tooSmall]);
+
   useEffect(() => {
     if (form.pickupPincode.length !== 6 || !form.vehicleId || weight < 1 || tooSmall) {
       setEstimate(null);
@@ -168,6 +176,17 @@ export function QuotePage() {
   const canContinueFrom1 = /^\d{6}$/.test(form.pickupPincode) && form.dropCity.length > 1;
   const canContinueFrom2 =
     form.description.trim().length >= 3 && weight >= 1 && Boolean(form.vehicleId) && !tooSmall && Boolean(estimate);
+  const step2Hint = canContinueFrom2
+    ? null
+    : weight < 1
+      ? pick('மொத்த எடையை (கி.கி.) நிரப்பவும்.', 'Enter the total weight in kg.')
+      : !form.vehicleId || tooSmall
+        ? pick('இந்த எடைக்கு ஏற்ற வாகனத்தைத் தேர்ந்தெடுக்கவும்.', 'Choose a vehicle that fits this weight.')
+        : estimateError
+          ? null
+          : !estimate
+            ? pick('விலை கணக்கிடப்படுகிறது…', 'Calculating the price…')
+            : pick('சரக்கு விவரத்தை (குறைந்தது 3 எழுத்துகள்) நிரப்பவும்.', 'Add a short description of the goods.');
   const canSubmit =
     form.customerName.trim().length >= 2 &&
     /^[6-9]\d{9}$/.test(form.phone.replace(/\D/g, '')) &&
@@ -522,9 +541,12 @@ export function QuotePage() {
                 <button type="button" onClick={() => setStep(1)} className={btnGhost}>
                   <ArrowLeft size={15} strokeWidth={1.8} aria-hidden="true" /> {t('quote.back')}
                 </button>
-                <button type="button" disabled={!canContinueFrom2} onClick={() => setStep(3)} className={btnPrimary}>
-                  {t('quote.next')} <ArrowRight size={15} strokeWidth={1.8} aria-hidden="true" />
-                </button>
+                <div className="flex flex-col items-end gap-1.5">
+                  <button type="button" disabled={!canContinueFrom2} onClick={() => setStep(3)} className={btnPrimary}>
+                    {t('quote.next')} <ArrowRight size={15} strokeWidth={1.8} aria-hidden="true" />
+                  </button>
+                  {step2Hint ? <p className="text-[12px] text-slate">{step2Hint}</p> : null}
+                </div>
               </div>
             </div>
           ) : null}
