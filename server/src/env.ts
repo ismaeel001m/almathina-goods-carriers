@@ -35,6 +35,10 @@ export const env = {
   mailFrom: process.env.MAIL_FROM?.trim() ?? '',
   whatsappToken: process.env.WHATSAPP_TOKEN?.trim() ?? '',
   whatsappPhoneId: process.env.WHATSAPP_PHONE_ID?.trim() ?? '',
+  // Gemini photo descriptions for the owner console. Empty keeps the tool off
+  // and the prompts still show as copyable text.
+  geminiApiKey: process.env.GEMINI_API_KEY?.trim() ?? '',
+  geminiModel: process.env.GEMINI_MODEL?.trim() || 'gemini-2.5-flash',
   dataDir: path.resolve(process.cwd(), process.env.DATA_DIR?.trim() || '.data'),
   termsVersion: process.env.TERMS_VERSION?.trim() || '2026-12-01',
   // Signs the public review link. Without it in production no review request is sent.

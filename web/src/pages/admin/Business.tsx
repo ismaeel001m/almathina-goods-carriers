@@ -7,6 +7,7 @@ import { rupees } from '../../lib/useBusiness';
 import { shortDate } from '../../lib/format';
 import { Field, btnGhost, btnPrimary } from '../../components/ui';
 import { OwnerSignIn } from '../../components/OwnerSignIn';
+import { GoodsPhotosTab } from './GoodsPhotosTab';
 import { signOutOwner, supabaseConfigured } from '../../lib/supabase';
 import { NEVER_CARRIED } from '../../content/restrictedGoods';
 import type {
@@ -23,7 +24,17 @@ import type {
   Vehicle,
 } from '../../lib/types';
 
-type Tab = 'contact' | 'fleet' | 'jobs' | 'customers' | 'reviews' | 'services' | 'rates' | 'media' | 'legal';
+type Tab =
+  | 'contact'
+  | 'fleet'
+  | 'jobs'
+  | 'customers'
+  | 'reviews'
+  | 'services'
+  | 'rates'
+  | 'media'
+  | 'goodsPhotos'
+  | 'legal';
 
 type TabKey =
   | 'admin.tabs.contact'
@@ -34,6 +45,7 @@ type TabKey =
   | 'admin.tabs.services'
   | 'admin.tabs.rates'
   | 'admin.tabs.media'
+  | 'admin.tabs.goodsPhotos'
   | 'admin.tabs.legal';
 
 const TABS: { id: Tab; key: TabKey }[] = [
@@ -45,6 +57,7 @@ const TABS: { id: Tab; key: TabKey }[] = [
   { id: 'services', key: 'admin.tabs.services' },
   { id: 'rates', key: 'admin.tabs.rates' },
   { id: 'media', key: 'admin.tabs.media' },
+  { id: 'goodsPhotos', key: 'admin.tabs.goodsPhotos' },
   { id: 'legal', key: 'admin.tabs.legal' },
 ];
 
@@ -334,6 +347,7 @@ export function BusinessConsole() {
             }
           />
         ) : null}
+        {tab === 'goodsPhotos' ? <GoodsPhotosTab /> : null}
         {tab === 'legal' ? <LegalTab /> : null}
       </div>
 

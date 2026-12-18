@@ -12,6 +12,7 @@ import { deliver, emailConfigured } from '../lib/messaging.js';
 import { billHtml, billText, customersCsv, reviewUrl } from '../lib/billing.js';
 import { putDocument, putMedia, readDocument, removeDocument, removeMedia } from '../lib/media.js';
 import { looksRealEmail, looksRealPhone } from '../lib/contact.js';
+import { describeGoodsPhoto, findPreset, geminiConfigured, GOODS_PHOTO_PRESETS } from '../lib/gemini.js';
 import { paymentsEnabled, razorpay } from '../lib/razorpay.js';
 import type {
   BusinessProfile,
@@ -990,6 +991,65 @@ const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 50 * 1024 * 1024, files: 1 },
 });
+
+adminRouter.get(
+  '/admin/goods-photo/presets',
+  requireOwner,
+  asyncHandler(async (_req, res) => {
+    res.set('Cache-Control', 'no-store');
+    res.json({
+      configured: geminiConfigured,
+      presets: GOODS_PHOTO_PRESETS.map(({ id: presetId, labelEn, labelTa, hintEn, hintTa, prompt }) => ({
+        id: presetId,
+        labelEn,
+        labelTa,
+        hintEn,
+        hintTa,
+        prompt,
+      })),
+    });
+  }),
+);
+
+adminRouter.post(
+  '/admin/goods-photo',
+  requireOwner,
+  upload.single('file'),
+  asyncHandler(async (req, res) => {
+    const body = z.object({ presetId: z.string().min(1).max(40) }).safeParse(req.body ?? {});
+    if (!body.success) throw new AppError(400, 'invalid_preset', 'Pick a goods type first.');
+    const preset = findPreset(body.data.presetId);
+    if (!preset) throw new AppError(400, 'invalid_preset', 'Pick a goods type first.');
+
+    const file = req.file;
+    if (!file) throw new AppError(400, 'no_file', 'Choose a photo of the goods.');
+    const photoRule = ALLOWED[file.mimetype];
+    if (!photoRule || photoRule.kind !== 'photo') {
+      throw new AppError(415, 'bad_type', 'A goods photo must be a JPEG, PNG or WebP image.');
+    }
+    if (file.size > photoRule.max) {
+      throw new AppError(413, 'too_large', `That photo is larger than ${Math.round(photoRule.max / 1024 / 1024)} MB.`);
+    }
+    if (!geminiConfigured) {
+      throw new AppError(
+        503,
+        'gemini_not_configured',
+        'Gemini is not set up on the server. Set GEMINI_API_KEY on Render to turn on photo descriptions.',
+      );
+    }
+
+    try {
+      const description = await describeGoodsPhoto(preset, { buffer: file.buffer, mimeType: file.mimetype });
+      res.json({ description, presetId: preset.id });
+    } catch (caught) {
+      throw new AppError(
+        502,
+        'gemini_failed',
+        caught instanceof Error ? caught.message : 'Gemini could not describe the photo.',
+      );
+    }
+  }),
+);
 
 adminRouter.get(
   '/admin/media',

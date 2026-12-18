@@ -4,6 +4,8 @@ import type {
   CustomerRecord,
   EstimateResponse,
   GoodsCategory,
+  GoodsPhotoDescription,
+  GoodsPhotoPresetsResponse,
   JobsResponse,
   MediaRow,
   MeResponse,
@@ -209,6 +211,29 @@ export const api = {
     return payload as { media: unknown };
   },
   adminMedia: () => request<{ media: MediaRow[] }>('/api/admin/media', { cache: 'no-store' }),
+  goodsPhotoPresets: () =>
+    request<GoodsPhotoPresetsResponse>('/api/admin/goods-photo/presets', { cache: 'no-store' }),
+  describeGoodsPhoto: async (presetId: string, file: File) => {
+    const body = new FormData();
+    body.append('presetId', presetId);
+    body.append('file', file);
+    const response = await fetch(`${BASE}/api/admin/goods-photo`, {
+      method: 'POST',
+      body,
+      headers: await authHeaders(),
+    });
+    const payload = parseJson(await response.text()) as
+      | { description?: string; presetId?: string; error?: { message?: string } }
+      | null;
+    if (!response.ok) {
+      throw new ApiError(
+        response.status,
+        'goods_photo_failed',
+        payload?.error?.message ?? 'The photo could not be described.',
+      );
+    }
+    return payload as GoodsPhotoDescription;
+  },
   deleteMedia: (mediaId: string) =>
     request<{ removed: string }>(`/api/admin/media/${encodeURIComponent(mediaId)}`, { method: 'DELETE' }),
   // Documents need the session token, so a plain link cannot fetch them: pull the

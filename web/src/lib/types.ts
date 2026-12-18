@@ -305,3 +305,22 @@ export interface MeResponse {
   adapter: string;
   ownerCodeLogin?: boolean;
 }
+
+export interface GoodsPhotoPreset {
+  id: string;
+  labelEn: string;
+  labelTa: string;
+  hintEn: string;
+  hintTa: string;
+  prompt: string;
+}
+
+export interface GoodsPhotoPresetsResponse {
+  configured: boolean;
+  presets: GoodsPhotoPreset[];
+}
+
+export interface GoodsPhotoDescription {
+  description: string;
+  presetId: string;
+}

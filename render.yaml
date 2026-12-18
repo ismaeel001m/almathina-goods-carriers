@@ -52,3 +52,6 @@ services:
         sync: false
       - key: WHATSAPP_PHONE_ID
         sync: false
+      # Optional: Gemini photo descriptions in the owner console.
+      - key: GEMINI_API_KEY
+        sync: false
